@@ -189,6 +189,41 @@ function describeCompanion(companion) {
     return `${companion.name} (${RARITY_LABEL[companion.rarity] ?? companion.rarity})`;
 }
 
+// Metal Potato Medley (Bounty/Stat Bounty) and Metal King (Guild Raid) wins (2026-12-04, direct instruction: "add potato
+// medley and metal king wins to the big events channel"). Both are the same flat 1% jackpot roll on their respective ladders
+// (Bounty.METAL_POTATO_MEDLEY_CHANCE, Raid.*_METAL_KING carve-outs) and always pay all three permanent stat tracks, so
+// they are built here once for every call site instead of each repeating the wording. Only a WIN posts; a lost jackpot roll
+// is an ordinary loss. Colored with the steel blue-grey `metalSuccess` already uses, since a Metal King / Medley win is the
+// same "metal" family as a felled Metal Potato. Each carries the odds, because either can also be a <30% long-shot, which
+// is why the call sites post THIS event instead of (not in addition to) their generic "Against All Odds" one.
+const METAL_STAT_TYPES = ["workMultiplierAmount", "passiveAmount", "bankCapacity"];
+
+function buildMetalPotatoMedleyEvent({ userDisplayName, equippedTitle = null, successChance = null, rewardAmount = 0, statTypes = METAL_STAT_TYPES, source = "Bounty" }) {
+    const fields = [playerField(userDisplayName, equippedTitle)];
+    if (typeof successChance === "number") fields.push(oddsField(successChance));
+    if (rewardAmount > 0) fields.push(rewardField(rewardAmount));
+    fields.push(statsGrantedField(statTypes));
+    return {
+        title: "✨ Metal Potato Medley!",
+        description: `**${userDisplayName}** hit a Metal Potato Medley on a ${source}!`,
+        fields,
+        color: SCENARIO_COLOR.metalSuccess,
+    };
+}
+
+function buildMetalKingEvent({ userDisplayName, equippedTitle = null, guildName, successChance = null, rewardAmount = 0, statTypes = METAL_STAT_TYPES }) {
+    const fields = [playerField(userDisplayName, equippedTitle), guildField(guildName)];
+    if (typeof successChance === "number") fields.push(oddsField(successChance));
+    if (rewardAmount > 0) fields.push(rewardField(rewardAmount));
+    fields.push(statsGrantedField(statTypes));
+    return {
+        title: "👑 Metal King Felled!",
+        description: `**${userDisplayName}** led **${guildName}** to victory over the Metal King!`,
+        fields,
+        color: SCENARIO_COLOR.metalSuccess,
+    };
+}
+
 module.exports = {
     postBigEvent,
     isBigEventCompanion,
@@ -200,6 +235,8 @@ module.exports = {
     companionField,
     sourceField,
     statsGrantedField,
+    buildMetalPotatoMedleyEvent,
+    buildMetalKingEvent,
     BIG_EVENT_WIN_CHANCE_THRESHOLD,
     BIG_EVENT_WORK_ENCOUNTERS,
     BIG_EVENT_WORK_LABELS,

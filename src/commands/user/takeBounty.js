@@ -339,7 +339,14 @@ async function resolveRegularBountyChain(client, interaction, userId, username, 
             const embed = embedFactory.createBountyResultEmbed(userDisplayName, result, yukonAward, netRewardAmount, taxAmount, companionXpGained, companionName, cooldownSkipSource, missedSkipChance, updatedNotoriety);
             pendingMessages.push({ embed, isChainedReply: chainDepth > 0 });
 
-            if (result.won && result.successChance < bigEventsChannel.BIG_EVENT_WIN_CHANCE_THRESHOLD) {
+            // A Metal Potato Medley win gets its own Big Event (2026-12-04, direct instruction), carrying the odds, so it takes
+            // the place of the generic long-shot post below rather than posting a second one for the same win.
+            if (result.won && result.isMetalPotatoMedley) {
+                pendingBigEvents.push(bigEventsChannel.buildMetalPotatoMedleyEvent({
+                    userDisplayName, equippedTitle: userDetails.equippedTitle, successChance: result.successChance,
+                    rewardAmount: netRewardAmount, statTypes: (result.statReward ?? []).map(s => s.type), source: 'Bounty',
+                }));
+            } else if (result.won && result.successChance < bigEventsChannel.BIG_EVENT_WIN_CHANCE_THRESHOLD) {
                 const fields = [
                     bigEventsChannel.playerField(userDisplayName, userDetails.equippedTitle),
                     bigEventsChannel.oddsField(result.successChance),
@@ -515,7 +522,12 @@ async function resolveStatBountyChain(client, interaction, userId, username, use
             // STAT_BOUNTY_SUCCESS_CHANCE is a flat 0.5 today, well above the threshold, so
             // this never actually fires yet — kept for symmetry with the regular ladder's
             // own check, same as the pre-rewrite version.
-            if (result.won && result.successChance < bigEventsChannel.BIG_EVENT_WIN_CHANCE_THRESHOLD) {
+            if (result.won && result.isMetalPotatoMedley) {
+                pendingBigEvents.push(bigEventsChannel.buildMetalPotatoMedleyEvent({
+                    userDisplayName, equippedTitle: userDetails.equippedTitle, successChance: result.successChance,
+                    rewardAmount: result.rewardAmount, statTypes: (result.statReward ?? []).map(s => s.type), source: 'Stat Bounty',
+                }));
+            } else if (result.won && result.successChance < bigEventsChannel.BIG_EVENT_WIN_CHANCE_THRESHOLD) {
                 pendingBigEvents.push({
                     title: '🔥 Against All Odds!',
                     description: `**${userDisplayName}** pulled off a daring Stat Bounty win against the odds!`,

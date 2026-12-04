@@ -293,3 +293,35 @@ describe('field builders', () => {
         });
     });
 });
+
+// Metal Potato Medley / Metal King builders (2026-12-04).
+describe('buildMetalPotatoMedleyEvent / buildMetalKingEvent', () => {
+    const channel = require('../bigEventsChannel');
+
+    test('Medley event: title, source in the description, optional fields only when there is a value', () => {
+        const full = channel.buildMetalPotatoMedleyEvent({ userDisplayName: 'Ada', successChance: 0.0123, rewardAmount: 5000, source: 'Stat Bounty' });
+        expect(full.title).toBe('✨ Metal Potato Medley!');
+        expect(full.description).toBe('**Ada** hit a Metal Potato Medley on a Stat Bounty!');
+        expect(full.fields.map(f => f.name)).toEqual(['Adventurer', 'Odds', 'Reward', 'Stats Granted']);
+        expect(full.fields.find(f => f.name === 'Odds').value).toBe('1%');
+        expect(full.color).toBe(channel.SCENARIO_COLOR.metalSuccess);
+
+        const bare = channel.buildMetalPotatoMedleyEvent({ userDisplayName: 'Ada' });
+        expect(bare.fields.map(f => f.name)).toEqual(['Adventurer', 'Stats Granted']);
+    });
+
+    test('Metal King event: names the guild, omits Reward for a stat raid that pays no potatoes', () => {
+        const withPotatoes = channel.buildMetalKingEvent({ userDisplayName: 'Ada', guildName: 'The Roots', successChance: 0.2, rewardAmount: 123456789 });
+        expect(withPotatoes.title).toBe('👑 Metal King Felled!');
+        expect(withPotatoes.description).toBe('**Ada** led **The Roots** to victory over the Metal King!');
+        expect(withPotatoes.fields.map(f => f.name)).toEqual(['Adventurer', 'Guild', 'Odds', 'Reward', 'Stats Granted']);
+
+        const statRaid = channel.buildMetalKingEvent({ userDisplayName: 'Ada', guildName: 'The Roots', successChance: 0.2, rewardAmount: 0 });
+        expect(statRaid.fields.map(f => f.name)).toEqual(['Adventurer', 'Guild', 'Odds', 'Stats Granted']);
+    });
+
+    test('both always list all three permanent stat tracks', () => {
+        const ev = channel.buildMetalKingEvent({ userDisplayName: 'Ada', guildName: 'G' });
+        expect(ev.fields.find(f => f.name === 'Stats Granted').value).toBe('Work Multiplier, Passive Income, Bank Capacity');
+    });
+});

@@ -547,3 +547,21 @@ has a null `statGrant`, so the field is simply omitted for them, unchanged from 
 **Bot side**: no code change — the bot's own `/work` command embed already shows these stat grants
 directly to the player (that's what `statGrant` was originally built to mirror on the website
 side), so there was nothing bot-side to add here.
+
+## Metal Potato Medley and Metal King wins join Big Events (2026-12-04, direct instruction)
+
+"Can you add potato medley and metal king wins to the big events channel." Both are flat 1% jackpot rolls on their ladders that always
+pay all three permanent stat tracks, so a **win** (never a lost roll) now posts, on the bot and the website:
+
+- **Metal Potato Medley** (every non-Baby `/take-bounty` mode and the Stat Bounty): "✨ Metal Potato Medley!" with Adventurer, Odds,
+  Reward (net of the house tax on the ladder path) and Stats Granted. Built by `bigEventsChannel.buildMetalPotatoMedleyEvent`.
+- **Metal King** (Regular, Elite, Legendary and Stat Raid carve-outs of `/start-raid`): "👑 Metal King Felled!" with Adventurer, Guild,
+  Odds, Reward (the raid's total potato payout; omitted for a Stat Raid, which pays none) and Stats Granted. Built by
+  `bigEventsChannel.buildMetalKingEvent`. `startRaid.js` tags each Metal King scenario `isMetalKing: true` and reads the rolled
+  scenario after the same "raidCount went up" win check it already used; no scenario closure changed.
+- **Colour** is the steel blue-grey `SCENARIO_COLOR.metalSuccess` (a felled Metal Potato's colour), since these are the same "metal" family.
+- **One post per win.** Either can also be a under-30% long shot, so each post carries the odds and **replaces** the generic "Against
+  All Odds" post for that win (an `else if`), instead of posting twice. A raid blessing's own "Stats Granted" is not merged in: the
+  Metal King's three tracks are listed instead.
+- **Website:** `gromp-mercenary`'s per-link Bounty loop and `gromp-guilds`' per-link raid loop (keyed off the link's `bracket ===
+  'metalKing'`) post the same events. The web has no Medley on its Stat Bounty, so only the ladder path exists there.

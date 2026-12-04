@@ -387,6 +387,8 @@ const regularRaidScenarios = [
             await sendResult(embed);
             return totalRaidSplit;
         },
+        // The Metal King carve-out of its ladder; the raid flow reads this to post a Big Event on a win (2026-12-04).
+        isMetalKing: true,
         chance: .01
     },
     {
@@ -596,6 +598,8 @@ const eliteRaidScenarios = [
             await sendResult(embed);
             return totalRaidSplit;
         },
+        // The Metal King carve-out of its ladder; the raid flow reads this to post a Big Event on a win (2026-12-04).
+        isMetalKing: true,
         chance: .01
     },
     {
@@ -781,6 +785,8 @@ const legendaryRaidScenarios = [
             await sendResult(embed);
             return totalRaidSplit;
         },
+        // The Metal King carve-out of its ladder; the raid flow reads this to post a Big Event on a win (2026-12-04).
+        isMetalKing: true,
         chance: .01
     },
     {
@@ -954,6 +960,8 @@ const statRaidScenarios = [
             await sendResult(embed);
             return totalRaidSplit;
         },
+        // The Metal King carve-out of its ladder; the raid flow reads this to post a Big Event on a win (2026-12-04).
+        isMetalKing: true,
         chance: .01
     },
     {
@@ -1647,11 +1655,13 @@ async function resolveRaid(interaction, raidSelection, isChainedReply, chainDept
 
     const raidScenarioRoll = Math.random();
     let potatoesGained = 0;
+    let rolledScenario = null;
     if (raidSelection == 'baby') {
         // No getEligibleScenarios needed — babyRaidScenarios is always the single,
         // never-gated T1 entry, so there's nothing to filter by guild level.
         for (const scenario of babyRaidScenarios) {
             if (raidScenarioRoll < scenario.chance) {
+                rolledScenario = scenario;
                 potatoesGained = await scenario.action(guildId, guildName, guildBankStored, remainingBankSpace, raidList, raidCount, totalMultiplier, raidRewardMultiplier, interaction, raidSplitMode, raidListByMulti, sacrificeOffer, resolveRaidCooldown, sendResult, currentInfamy, infamyGainIfWin);
                 break;
             }
@@ -1661,6 +1671,7 @@ async function resolveRaid(interaction, raidSelection, isChainedReply, chainDept
     } else if (raidSelection == 'regular') {
         for (const scenario of getWeightedScenarios(regularRaidScenarios, guildLevel, totalMultiplier)) {
             if (raidScenarioRoll < scenario.chance) {
+                rolledScenario = scenario;
                 potatoesGained = await scenario.action(guildId, guildName, guildBankStored, remainingBankSpace, raidList, raidCount, totalMultiplier, raidRewardMultiplier, interaction, raidSplitMode, raidListByMulti, sacrificeOffer, resolveRaidCooldown, sendResult, currentInfamy, infamyGainIfWin);
                 break;
             }
@@ -1670,6 +1681,7 @@ async function resolveRaid(interaction, raidSelection, isChainedReply, chainDept
     } else if (raidSelection == 'elite') {
         for (const scenario of getWeightedScenarios(eliteRaidScenarios, guildLevel, totalMultiplier)) {
             if (raidScenarioRoll < scenario.chance) {
+                rolledScenario = scenario;
                 potatoesGained = await scenario.action(guildId, guildName, guildBankStored, remainingBankSpace, raidList, raidCount, totalMultiplier, raidRewardMultiplier, interaction, raidSplitMode, raidListByMulti, sacrificeOffer, resolveRaidCooldown, sendResult, currentInfamy, infamyGainIfWin);
                 break;
             }
@@ -1679,6 +1691,7 @@ async function resolveRaid(interaction, raidSelection, isChainedReply, chainDept
     } else if (raidSelection == 'legendary') {
         for (const scenario of getWeightedScenarios(legendaryRaidScenarios, guildLevel, totalMultiplier)) {
             if (raidScenarioRoll < scenario.chance) {
+                rolledScenario = scenario;
                 potatoesGained = await scenario.action(guildId, guildName, guildBankStored, remainingBankSpace, raidList, raidCount, totalMultiplier, raidRewardMultiplier, interaction, raidSplitMode, raidListByMulti, sacrificeOffer, resolveRaidCooldown, sendResult, currentInfamy, infamyGainIfWin);
                 break;
             }
@@ -1688,6 +1701,7 @@ async function resolveRaid(interaction, raidSelection, isChainedReply, chainDept
     } else if (raidSelection == 'stat') {
         for (const scenario of statRaidScenarios) {
             if (raidScenarioRoll < scenario.chance) {
+                rolledScenario = scenario;
                 await scenario.action(guildId, guildName, guildBankStored, raidList, raidCount, totalMultiplier, interaction, resolveRaidCooldown, sendResult);
                 break;
             }
@@ -1798,7 +1812,16 @@ async function resolveRaid(interaction, raidSelection, isChainedReply, chainDept
     // base fields. A stat hit on an otherwise-ordinary (non-long-shot) win posts nothing
     // here, per the same product-owner instruction — the stat hit alone never justifies a
     // Big Events post on its own.
-    if (typeof finalSuccessChance === 'number' && finalSuccessChance < bigEventsChannel.BIG_EVENT_WIN_CHANCE_THRESHOLD) {
+    // A Metal King win gets its own Big Event (2026-12-04, direct instruction: "add potato medley and metal king wins to the big
+    // events channel"), carrying the odds, so it replaces the generic long-shot post below instead of doubling it. Keyed off the
+    // rolled scenario's isMetalKing tag plus the same "raidCount went up" win signal everything else here uses; Stat Raid's Metal King
+    // pays no potatoes, so the Reward field is simply omitted there.
+    const metalKingWin = wonThisRaid && rolledScenario?.isMetalKing === true;
+    if (metalKingWin) {
+        await bigEventsChannel.postBigEvent(bigEventsChannel.buildMetalKingEvent({
+            userDisplayName, equippedTitle: userDetails.equippedTitle, guildName, successChance: finalSuccessChance, rewardAmount: potatoesGained,
+        }));
+    } else if (typeof finalSuccessChance === 'number' && finalSuccessChance < bigEventsChannel.BIG_EVENT_WIN_CHANCE_THRESHOLD) {
         const fields = [
             bigEventsChannel.playerField(userDisplayName, userDetails.equippedTitle),
             bigEventsChannel.oddsField(finalSuccessChance),

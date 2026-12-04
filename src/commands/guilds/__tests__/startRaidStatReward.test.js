@@ -251,8 +251,10 @@ describe('Guild Level 8+ extra roll stacks with the band roll', () => {
         expect(description).toContain('Legendary Raid Blessing');
         expect(description).toContain('Guild Level 8+ Bonus Blessing');
 
-        // Strong roster -> never a long-shot win -> no Big Events post despite the double hit.
-        expect(mockPostBigEvent).not.toHaveBeenCalled();
+        // Strong roster -> never a long-shot win, so no "Against All Odds" despite the double hit. This win does land in the Metal King's
+        // 1% slice, which has posted its own Big Event since 2026-12-04, so exactly that one event (and only that) is expected.
+        expect(mockPostBigEvent).toHaveBeenCalledTimes(1);
+        expect(mockPostBigEvent.mock.calls[0][0].title).toBe('👑 Metal King Felled!');
     });
 });
 
