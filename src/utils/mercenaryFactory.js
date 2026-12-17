@@ -168,6 +168,25 @@ async function computeEffectiveBountyPower(userDetails) {
     return { effectiveBountyPower, rankInfo };
 }
 
+// Picks this attempt's wanted-poster scenario for a band with ONE Math.random() call: the top STARCH_CHANCE of the range picks
+// uniformly among the band's starch-flavored scenarios, the rest among its potato ones (2026-12-17, direct instruction: starch
+// wins cut to 10%). Starch sits at the HIGH end so a low roll keeps landing on the first potato scenario, as the old uniform pick
+// did. Replaces the implicit "3 of 10 scenarios are starch" split (about 30%) with a tunable constant while keeping each
+// scenario's flavor text matched to its currency.
+function pickBountyScenario(bandLetter, roll = Math.random()) {
+    const pool = BountyScenarios[bandLetter];
+    const starch = pool.filter(s => s.currency === 'starch');
+    const potato = pool.filter(s => s.currency !== 'starch');
+    const r = Math.min(roll, 1 - Number.EPSILON);
+    const starchStart = 1 - Bounty.STARCH_CHANCE;
+    if (starch.length > 0 && r >= starchStart) {
+        return starch[Math.floor(((r - starchStart) / Bounty.STARCH_CHANCE) * starch.length)];
+    }
+    const potatoPool = potato.length > 0 ? potato : pool;
+    const span = starch.length > 0 ? starchStart : 1;
+    return potatoPool[Math.floor((r / span) * potatoPool.length)];
+}
+
 async function resolveBountyAttempt(userDetails, mode) {
     const { effectiveBountyPower, rankInfo } = await computeEffectiveBountyPower(userDetails);
     let tierEntry;
@@ -203,7 +222,7 @@ async function resolveBountyAttempt(userDetails, mode) {
     // Medley has its own dedicated flavor (constants.js's metalPotatoMedley, mirrors
     // metalKingRaidBoss's shape exactly) instead of BountyScenarios' per-band wanted-poster
     // flavor — no scenario roll (and no Math.random() call) happens on this branch.
-    const scenario = isMetalPotatoMedley ? null : BountyScenarios[bandLetter][Math.floor(Math.random() * BountyScenarios[bandLetter].length)];
+    const scenario = isMetalPotatoMedley ? null : pickBountyScenario(bandLetter);
 
     const result = {
         tier: tierNum,
@@ -678,6 +697,7 @@ async function getMercenaryCooldownSkipSources(userDetails) {
 }
 
 module.exports = {
+    pickBountyScenario,
     computeEffectiveBountyPower,
     getBandLetter,
     BOUNTY_MODE_BAND,

@@ -3625,20 +3625,33 @@ const Bounty = {
     // (1 + yukonRewardBonus)), see mercenaryFactory.js's resolveBountyAttempt), not the old
     // Taro-style 1x-1.5x range — true parity with the potato side at every tier, every
     // rank, and every player power level now, not just at one reference point.
-    STARCH_REFERENCE_PRICE: 13000,
+    // Retuned 2026-12-17, direct instruction (a merc selling starches at a spike price was out-earning the potato side of the same
+    // win by 2-3x at the top tiers): the reference price rose 13,000 -> 21,000 (what a starch realistically sells for, once the best
+    // day of a market cycle and a good starch-sell companion are counted: simulated cycles average a best sell price near 18,300 with
+    // a 90th percentile near 33,000, versus the old 13,000), an extra STARCH_QUANTITY_FACTOR of 0.5 stacks on top, and the share of
+    // wins that pay starches at all dropped to STARCH_CHANCE (was 3 of 10 scenarios per band, about 30%). starchReward below is now
+    // `max(1, round(reward / STARCH_REFERENCE_PRICE * STARCH_QUANTITY_FACTOR))`, about 31% of the old counts; a test re-derives the whole
+    // table from these two constants so they cannot drift. The earlier derivation above (reward / 13,000) is superseded.
+    STARCH_REFERENCE_PRICE: 21000,
+    STARCH_QUANTITY_FACTOR: 0.5,
+    // Chance a ladder win pays starches instead of potatoes, rolled once per attempt (mercenaryFactory.pickBountyScenario picks a
+    // starch-flavored scenario at this rate, a potato one otherwise), independent of band. Kept as a constant rather than the
+    // implicit 3-of-10 scenario split the tables used to encode, so it can be tuned without editing flavor text. The web's own
+    // BOUNTY_STARCH_CHANCE mirrors it.
+    STARCH_CHANCE: 0.10,
     TIERS: [
-        { tier: 1,  difficulty: 10,   reward: 41000,    penalty: -41000,      starchReward: 3 },    // 1.00x
-        { tier: 2,  difficulty: 16,   reward: 74000,    penalty: -78000,      starchReward: 6 },    // 1.05x
-        { tier: 3,  difficulty: 26,   reward: 129000,   penalty: -152000,     starchReward: 10 },   // 1.18x
-        { tier: 4,  difficulty: 42,   reward: 225000,   penalty: -290000,     starchReward: 17 },   // 1.29x
-        { tier: 5,  difficulty: 69,   reward: 503000,   penalty: -550000,     starchReward: 39 },   // 1.09x
-        { tier: 6,  difficulty: 111,  reward: 869000,   penalty: -1012000,    starchReward: 67 },   // 1.16x
-        { tier: 7,  difficulty: 180,  reward: 1506000,  penalty: -1861000,    starchReward: 116 },  // 1.24x
-        { tier: 8,  difficulty: 291,  reward: 2590000,  penalty: -3390000,    starchReward: 199 },  // 1.31x
-        { tier: 9,  difficulty: 471,  reward: 4441000,  penalty: -6139000,    starchReward: 342 },  // 1.38x
-        { tier: 10, difficulty: 763,  reward: 7608000,  penalty: -11065000,   starchReward: 585 },  // 1.45x
-        { tier: 11, difficulty: 1236, reward: 13170000, penalty: -20114000,   starchReward: 1013 }, // 1.53x
-        { tier: 12, difficulty: 2000, reward: 30814000, penalty: -49302000,   starchReward: 2370 }, // 1.60x
+        { tier: 1,  difficulty: 10,   reward: 41000,    penalty: -41000,      starchReward: 1 },    // 1.00x
+        { tier: 2,  difficulty: 16,   reward: 74000,    penalty: -78000,      starchReward: 2 },    // 1.05x
+        { tier: 3,  difficulty: 26,   reward: 129000,   penalty: -152000,     starchReward: 3 },   // 1.18x
+        { tier: 4,  difficulty: 42,   reward: 225000,   penalty: -290000,     starchReward: 5 },   // 1.29x
+        { tier: 5,  difficulty: 69,   reward: 503000,   penalty: -550000,     starchReward: 12 },   // 1.09x
+        { tier: 6,  difficulty: 111,  reward: 869000,   penalty: -1012000,    starchReward: 21 },   // 1.16x
+        { tier: 7,  difficulty: 180,  reward: 1506000,  penalty: -1861000,    starchReward: 36 },  // 1.24x
+        { tier: 8,  difficulty: 291,  reward: 2590000,  penalty: -3390000,    starchReward: 62 },  // 1.31x
+        { tier: 9,  difficulty: 471,  reward: 4441000,  penalty: -6139000,    starchReward: 106 },  // 1.38x
+        { tier: 10, difficulty: 763,  reward: 7608000,  penalty: -11065000,   starchReward: 181 },  // 1.45x
+        { tier: 11, difficulty: 1236, reward: 13170000, penalty: -20114000,   starchReward: 314 }, // 1.53x
+        { tier: 12, difficulty: 2000, reward: 30814000, penalty: -49302000,   starchReward: 734 }, // 1.60x
     ],
     // House tax on a WON bounty (2026-08-31, direct instruction: "add 5% bounty tax,
     // nothing on rob-npc") — taken off the top of result.rewardAmount before crediting the

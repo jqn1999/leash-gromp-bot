@@ -159,7 +159,7 @@ Players who already hold 800+ wins are promoted past Rank 6 the moment the code 
 computed live from `mercenaryBountyWinCount`, nothing is stored).
 
 **Bounty reward bump, 2026-10-27**: `Bounty.TIERS` B5-B12 rewards ×1.25 (rounded to the
-nearest 1,000; `starchReward` re-derived at the 13,000 reference price), Metal Potato Medley
+nearest 1,000; `starchReward` re-derived at the 13,000 reference price (superseded 2026-12-17, see the Reward/penalty formula section)), Metal Potato Medley
 Bands II/III ×1.25 on top of their 45%-of-Metal-King derivation (37,191,236 / 214,921,117).
 Penalties, B1-B4 and Band I are unchanged, so the penalty:reward ratio now dips at B5 (1.09x)
 and climbs again to 1.60x at B12 instead of 1.0x→2.0x monotonic.
@@ -560,10 +560,16 @@ base       = scenario.currency === 'potato' ? tierEntry.reward : tierEntry.starc
 reward = round(base * rangeRoll * rankInfo.rewardMultiplier * (1 + yukonBonus))
 ```
 
-`tierEntry.starchReward` is a precomputed, fixed-per-tier constant —
-`round(tierEntry.reward / Bounty.STARCH_REFERENCE_PRICE)` (13,000 potatoes/starch, the same
-reference price Golden Yam is pegged against — see `GOLDEN_YAM_MULTIPLIER_MIN`/`MAX`'s own
-comment) — baked directly into `Bounty.TIERS`, not computed live.
+`tierEntry.starchReward` is a precomputed, fixed-per-tier constant, baked directly into `Bounty.TIERS` (not computed live):
+`max(1, round(tierEntry.reward / Bounty.STARCH_REFERENCE_PRICE * Bounty.STARCH_QUANTITY_FACTOR))`. **Retuned 2026-12-17, direct
+instruction:** the reference price rose 13,000 -> 21,000 and a 0.5 quantity factor stacks on top (counts are about 31% of the old
+ones: B12 2,370 -> 734, B11 1,013 -> 314, B1 3 -> 1), and the share of ladder wins that pay starches at all fell to
+`Bounty.STARCH_CHANCE` (10%; it was the implicit 3 of 10 scenarios per band, about 30%). Why: starch sells at the daily market price,
+which averages a best-of-cycle of about 18,300 (90th percentile about 33,000) against the old 13,000 reference, and starch-sell companions
+(Mole, Rootcarver, Elder Rootbeard, or Yamimic mirroring the best) add up to about +36% when ascended. A Rank 10 T12 win paid about 22,500
+starches, roughly 870M potatoes at a 30k spike against 293M on the potato side. The scenario pick is `mercenaryFactory.pickBountyScenario`:
+one roll, the top 10% goes to a uniformly chosen starch scenario, the rest to a potato one, so each scenario's flavor text still matches its
+currency. A test re-derives the whole table from the two constants.
 
 **Retired, 2026-09-21**: the old starch-flavored formula reused Taro Trader's own shape
 (`round(getRandomFromInterval(totalMultiplier, 1.5 * totalMultiplier)) *

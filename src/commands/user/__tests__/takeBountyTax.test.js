@@ -106,13 +106,13 @@ describe('/take-bounty win tax', () => {
     test('a starch win converts the tax to potatoes before crediting the house — the house never holds starches', async () => {
         dynamoHandler.findUser.mockResolvedValue(baseUser({ workMultiplierAmount: 2000 }));
         const interaction = fakeInteraction({ mode: 'legendary' });
-        // BountyScenarios.III[2] ("The Starch Cartel's Kipfler") is starch; pool.length=10,
-        // index 2 needs a roll in [0.2, 0.3).
+        // BountyScenarios.III[2] ("The Starch Cartel's Kipfler") is the band's first starch scenario. Starch occupies the top
+        // STARCH_CHANCE (10%) of the scenario roll since 2026-12-17, so a roll in [0.9, 0.9333) picks it.
         const randomSpy = jest.spyOn(Math, 'random')
             .mockReturnValueOnce(0.5)  // tier roll -> Tier 12
             .mockReturnValueOnce(0.99) // Metal Potato Medley trigger miss
             .mockReturnValueOnce(0)    // win check
-            .mockReturnValueOnce(0.25) // scenario index -> starch entry
+            .mockReturnValueOnce(0.91) // scenario roll -> starch entry
             .mockReturnValueOnce(0.5)  // range roll
             .mockReturnValueOnce(0.99) // stat-reward miss
             .mockReturnValueOnce(0.99); // yukon miss
@@ -148,7 +148,7 @@ describe('/take-bounty win tax', () => {
             .mockReturnValueOnce(0.5)  // tier roll -> Tier 12
             .mockReturnValueOnce(0.99) // Metal Potato Medley trigger miss
             .mockReturnValueOnce(0)
-            .mockReturnValueOnce(0.25)
+            .mockReturnValueOnce(0.91) // scenario roll -> starch entry (top 10% of the roll since 2026-12-17)
             .mockReturnValueOnce(0.5)
             .mockReturnValueOnce(0.99)
             .mockReturnValueOnce(0.99);

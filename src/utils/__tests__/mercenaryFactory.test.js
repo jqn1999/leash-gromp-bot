@@ -182,7 +182,7 @@ describe('getMercenaryRankInfo', () => {
             const tier = Bounty.TIERS[4 + i];
             expect(Math.abs(tier.reward - r * 1.25)).toBeLessThanOrEqual(500);
             expect(tier.reward % 1000).toBe(0);
-            expect(tier.starchReward).toBe(Math.round(tier.reward / Bounty.STARCH_REFERENCE_PRICE));
+            expect(tier.starchReward).toBe(Math.max(1, Math.round(tier.reward / Bounty.STARCH_REFERENCE_PRICE * Bounty.STARCH_QUANTITY_FACTOR)));
         });
         expect(Bounty.TIERS.slice(0, 4).map(t => t.reward)).toEqual([41000, 74000, 129000, 225000]);
         expect(Bounty.TIERS[11].penalty).toBe(-49302000);
@@ -392,11 +392,11 @@ describe('resolveBountyAttempt', () => {
 
     test('a starch-flavored win formula uses the tier\'s own fixed starchReward (2026-09-21 rebalance)', async () => {
         const user = baseUser({ workMultiplierAmount: 90 });
-        // Scenario index needs to land on a starch entry — BountyScenarios.I[1] (Marsh
-        // Bandit Malone) is starch. pool.length=10, index 1 needs a roll in [0.1, 0.2).
+        // Scenario roll needs to land on a starch entry — BountyScenarios.I[1] (Marsh Bandit Malone) is the band's first starch
+        // scenario. Starch occupies the top STARCH_CHANCE (10%) of the roll since 2026-12-17, so [0.9, 0.9333) picks starch[0].
         const randomSpy = jest.spyOn(Math, 'random')
             .mockReturnValueOnce(0)    // win check
-            .mockReturnValueOnce(0.15) // scenario index -> floor(0.15*10) = 1
+            .mockReturnValueOnce(0.91) // scenario roll -> first starch scenario (I[1])
             .mockReturnValueOnce(0.5)  // range roll
             .mockReturnValueOnce(0.99) // stat-reward miss
             .mockReturnValueOnce(0.99); // yukon miss
@@ -430,7 +430,7 @@ describe('resolveBountyAttempt', () => {
         });
         const mockRandomSequence = () => jest.spyOn(Math, 'random')
             .mockReturnValueOnce(0)    // win check
-            .mockReturnValueOnce(0.15) // scenario index -> starch entry
+            .mockReturnValueOnce(0.91) // scenario roll -> starch entry
             .mockReturnValueOnce(0.5)  // range roll
             .mockReturnValueOnce(0.99) // stat-reward miss
             .mockReturnValueOnce(0.99); // yukon miss
@@ -2021,7 +2021,7 @@ describe('World Boss workMulti buff', () => {
     // this rebalance).
     test('resolveBountyAttempt: does not change a starch-flavored win reward', async () => {
         const user = baseUser({ workMultiplierAmount: 90 });
-        const randomSequence = () => [0, 0.15, 0.5, 0.99, 0.99]; // win check, scenario -> starch, range roll, stat-reward miss, yukon miss
+        const randomSequence = () => [0, 0.91, 0.5, 0.99, 0.99]; // win check, scenario -> starch, range roll, stat-reward miss, yukon miss
 
         dynamoHandler.getActiveWorldBuff.mockResolvedValue(undefined);
         dynamoHandler.isWorldBuffLive.mockReturnValue(false);
@@ -2082,7 +2082,7 @@ describe('Mercenary workMulti buff', () => {
     // only ever move successChance, never reward size.
     test('resolveBountyAttempt: does not change a starch-flavored win reward', async () => {
         const user = baseUser({ workMultiplierAmount: 90 });
-        const randomSequence = () => [0, 0.15, 0.5, 0.99, 0.99]; // win check, scenario -> starch, range roll, stat-reward miss, yukon miss
+        const randomSequence = () => [0, 0.91, 0.5, 0.99, 0.99]; // win check, scenario -> starch, range roll, stat-reward miss, yukon miss
 
         let randomSpy = jest.spyOn(Math, 'random');
         randomSequence().forEach(v => randomSpy.mockImplementationOnce(() => v));
@@ -2114,7 +2114,7 @@ describe('Trading Post workMulti potion', () => {
     // tier's own fixed starchReward now, so Steadfast Draught no longer touches it.
     test('resolveBountyAttempt: does not change a starch-flavored win reward', async () => {
         const user = baseUser({ workMultiplierAmount: 90 });
-        const randomSequence = () => [0, 0.15, 0.5, 0.99, 0.99]; // win check, scenario -> starch, range roll, stat-reward miss, yukon miss
+        const randomSequence = () => [0, 0.91, 0.5, 0.99, 0.99]; // win check, scenario -> starch, range roll, stat-reward miss, yukon miss
 
         dynamoHandler.isPotionLive.mockReturnValue(false);
         let randomSpy = jest.spyOn(Math, 'random');
@@ -2389,5 +2389,57 @@ describe('Bounty.METAL_POTATO_MEDLEY permanent grants mirror Raid.METAL_KING_* e
     test('bank capacity climbs I < II < III', () => {
         const caps = ['I', 'II', 'III'].map(b => Bounty.METAL_POTATO_MEDLEY[b].capacityReward);
         expect(caps).toEqual([10000000, 30000000, 60000000]);
+    });
+});
+
+// 2026-12-17, direct instruction (a merc selling starches at a spike price out-earned the potato side of the same win by 2-3x at the
+// top tiers): starch wins cut to a 10% chance, reference price 13,000 -> 21,000, and the starch quantity halved on top.
+describe('Bounty starch retune (2026-12-17)', () => {
+    const { BountyScenarios } = require('../constants');
+
+    test('constants: 10% chance, 21,000 reference price, 0.5 quantity factor', () => {
+        expect(Bounty.STARCH_CHANCE).toBe(0.10);
+        expect(Bounty.STARCH_REFERENCE_PRICE).toBe(21000);
+        expect(Bounty.STARCH_QUANTITY_FACTOR).toBe(0.5);
+    });
+
+    test('every tier\'s starchReward is derived from its potato reward by the two constants, with a floor of 1', () => {
+        for (const tier of Bounty.TIERS) {
+            const expected = Math.max(1, Math.round(tier.reward / Bounty.STARCH_REFERENCE_PRICE * Bounty.STARCH_QUANTITY_FACTOR));
+            expect(tier.starchReward).toBe(expected);
+        }
+        expect(Bounty.TIERS[11].starchReward).toBe(734);
+    });
+
+    test('the new quantities are about 31% of the old (13,000 reference, no factor) counts at the top tiers', () => {
+        for (const i of [8, 9, 10, 11]) {
+            const tier = Bounty.TIERS[i];
+            const oldCount = tier.reward / 13000;
+            expect(tier.starchReward / oldCount).toBeGreaterThan(0.30);
+            expect(tier.starchReward / oldCount).toBeLessThan(0.32);
+        }
+    });
+
+    test.each(['I', 'II', 'III'])('band %s: the top 10% of the scenario roll is starch, the rest potato, picked uniformly within each', band => {
+        const pool = BountyScenarios[band];
+        const starch = pool.filter(s => s.currency === 'starch');
+        const potato = pool.filter(s => s.currency !== 'starch');
+        expect(starch.length).toBeGreaterThan(0);
+        // Below the boundary: potato, and a roll of 0 keeps landing on the first potato scenario (as the old uniform pick did).
+        expect(mercenaryFactory.pickBountyScenario(band, 0)).toBe(potato[0]);
+        expect(mercenaryFactory.pickBountyScenario(band, 0.8999)).toBe(potato[potato.length - 1]);
+        // At and above it: starch, across the whole starch list.
+        expect(mercenaryFactory.pickBountyScenario(band, 0.9)).toBe(starch[0]);
+        expect(mercenaryFactory.pickBountyScenario(band, 0.999999)).toBe(starch[starch.length - 1]);
+        expect(mercenaryFactory.pickBountyScenario(band, 1)).toBe(starch[starch.length - 1]); // clamped
+    });
+
+    test('over many draws about 10% of scenarios are starch, regardless of how many starch scenarios a band carries', () => {
+        let starchHits = 0;
+        const N = 20000;
+        for (let i = 0; i < N; i++) {
+            if (mercenaryFactory.pickBountyScenario('III', (i + 0.5) / N).currency === 'starch') starchHits += 1;
+        }
+        expect(starchHits / N).toBeCloseTo(0.10, 2);
     });
 });
