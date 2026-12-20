@@ -168,18 +168,15 @@ function main() {
   const cands = cartesian(GRID).map(g => ({ ...DEFAULTS, ...g }));
   const scored = cands.map(p => ({ params: p, total: score(p, ceiling).total })).sort((a, b) => a.total - b.total);
   console.log(`grid: ${cands.length} candidates scored in ${((Date.now() - t0) / 1000).toFixed(1)} s; ceiling x${ceiling} on (1+bonus) at n=25`);
-  let pool = scored.slice(0, 40);
-  if (!args.includes('--no-refine')) {
-    const seen = new Set(), refined = [];
-    for (const c of pool.slice(0, 15)) { const r = refine(c.params, ceiling); const key = JSON.stringify(r.params); if (!seen.has(key)) { seen.add(key); refined.push(r); } }
-    pool = [...refined, ...pool];
-  }
+  const q = (x, d) => Math.round(x / d);
+  const sigOf = r => [r.params.bonusMode, r.params.recoveryMode, q(r.params.bonusFirst, 0.1), q(r.params.bonusStep, r.params.bonusMode === 'compound' ? 0.04 : 0.05), q(r.params.costBase, 0.02), q(r.params.recoveryFloor, 0.3)].join('|');
+  // Take the best grid point of each distinct "family" (so the finalists are not five near-copies of one optimum), refine each, re-rank.
+  const fam = new Set(), seeds = [];
+  for (const r of scored) { const s = sigOf(r); if (!fam.has(s)) { fam.add(s); seeds.push(r); } if (seeds.length >= 14) break; }
+  const finalists = args.includes('--no-refine') ? seeds : seeds.map(c => refine(c.params, ceiling));
   const seen = new Set(), best = [];
-  for (const r of pool.sort((a, b) => a.total - b.total)) {
-    // dedupe near-identical sets so the five are meaningfully different (same mode and bonus/cost within a small tolerance)
-    const q = (x, d) => Math.round(x / d);
-    const sig = [r.params.bonusMode, r.params.recoveryMode, q(r.params.bonusFirst, 0.1), q(r.params.bonusStep, r.params.bonusMode === 'compound' ? 0.04 : 0.05), q(r.params.costBase, 0.02)].join('|');
-    if (seen.has(sig)) continue; seen.add(sig); best.push(r);
+  for (const r of finalists.sort((a, b) => a.total - b.total)) {
+    const s = sigOf(r); if (seen.has(s)) continue; seen.add(s); best.push(r);
     if (best.length >= top) break;
   }
   console.log(`\nplan v1 defaults, for reference:`);

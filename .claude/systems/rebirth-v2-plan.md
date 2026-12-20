@@ -305,7 +305,7 @@ player-feel review (product-owner), then an architect pass, then a fresh audit, 
 **Round 1 status**
 - Player-feel review (product-owner): DONE, summarized below.
 - Abuse audit (balance-auditor, code-grounded): DONE, recorded in section 11.
-- Simulation + tuning harness v2 (developer): launched; writes `model_v2.js`, `tune.js`, `README.md` under `.claude/reference/rebirth-sim/`.
+- Simulation + tuning harness v2 (developer): DONE, results in section 12 (`model_v2.js`, `tune.js`, `README.md`).
   Check `git status` for uncommitted files there and run `node .claude/reference/rebirth-sim/model_v2.js --selftest` before trusting it.
 
 **Player-feel review: findings to fold into the design**
@@ -368,3 +368,53 @@ sink, and resolve #7 (retroactive bonus/cost change and the double-dip) before m
 **Design consequences for round 2:** (a) the Vow is a separate flag that ends only at full eligibility; (b) the throttle uses `spendable = raw - sweet` over 600 and scales
 bounty rewards/raid share, not tier selection; (c) the bonus feeds EITHER power OR payouts, not both (the harness's `bonusAppliesToGroup` should be re-evaluated against this);
 (d) withheld raid share goes to a sink; (e) the Vow's blocked list gains `/rps` and market LISTING; (f) migration for existing rebirthers.
+
+## 12. Round 1 harness results (`.claude/reference/rebirth-sim/model_v2.js`, `tune.js`)
+
+Run: `node model_v2.js --selftest` (16 checks pass), `node model_v2.js --validate` (reproduces the 5.1 cost-shape table exactly), `node tune.js` (~45 s, 72,000 sets),
+`node tune.js --eval '{json}' [--all-profiles]`. Added parameter `bonusMode: 'additive'|'compound'`; `constant` and `pooled` group models differ only in
+`groupThrottleShare` (default 0.7). The scoring weights, the 3.5x inflation ceiling and the 4B/day merc profile are the developer's choices, not the plan's.
+
+**Plan v1 defaults (10B guild member, constant model), score 67.1 (0 = all targets met)**
+
+| Rebirth | 1 | 3 | 5 | 10 | 11 | 15 | 20 | 25 |
+|---|---|---|---|---|---|---|---|---|
+| Climb (days) | 101 | 89 | 82 | 74 | 73 | 85 | 103 | 126 |
+| Payback (days) | 56 | 141 | 172 | 251 | 268 | 1991 | 2547 | 3258 |
+
+Pooled model payback: 11 d at #1, 146 d at #10. Ramp model payback: 0 d at #1. Solo: 797 d climb at #1, 608 at #10. 10 back-to-back rebirths: 832 d; 25: 2290 d with income x3.10.
+
+**Findings the harness makes about the plan**
+1. Additive +15-point steps make payback grow linearly (56 d at #1 to 268 at #11): v1 misses the 90-240 d payback target.
+2. The slow +0.03 tail makes rebirth #12+ pointless (payback 1700+ d). Compound `(1+bonus)` growth of about 8-10% per rebirth fixes the payback shape.
+3. A 20% first step lifted onto group payouts makes rebirth #1 nearly free for guild members (payback 11 d pooled, 0 d ramp). The tuner prefers a first step of about 10%.
+4. v1 climbs are not flat: 73 d at #11 (below the ~85 d target) then 126 d by #25; a `costBase` of about 1.06-1.08 flattens them.
+5. The 5.1 per-income table is stale (computed with the rejected linear multiplier: #1 reads 115 d vs 109 d correct).
+6. `recoveryFloor` is nearly dead: with ~300 sweet work buffs the carried ratio already starts near 0.33, so floors 0.15-0.45 score almost the same.
+7. Repeat-rebirth is not fast: eligibility means everything is maxed, so rebirthing the instant you qualify is just honest back-to-back play (832 d for 10 vs the 600 d target).
+
+**Tuner best sets (compound bonus; #1-#4 `multi` factor, #5 `progress`)**
+
+| # | bonusFirst | bonusStep | bonusCap | bonusTail | costBase | floor | alpha | Score |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 0.10 | 0.09 | 2.1 | 0.035 | 1.075 | 0.45 | 0.8 | 0.31 |
+| 2 | 0.10 | 0.09 | 2.0 | 0.04 | 1.075 | 0.15 | 0.8 | 0.31 |
+| 3 | 0.10 | 0.10 | 2.2 | 0.025 | 1.08 | 0.40 | 0.8 | 0.34 |
+| 4 | 0.10 | 0.08 | 1.2 | 0.09 | 1.06 | 0.60 | 0.7 | 0.38 |
+| 5 | 0.125 | 0.11 | 2.2 | 0.02 | 1.075 | 0.45 | 1.1 | 2.08 |
+
+For #1: 10 rebirths take 1058 d with income x2.38; 25 take 3116 d with income x3.46. The inflation ceiling is the binding constraint on every set.
+
+**Open question from the developer:** should the recovery factor apply to the `ramp` group model? Left off there (it would double count).
+
+## 13. Round 2 reconciliation list (the next session starts here)
+
+The harness and the audit disagree with the v1 plan in compatible ways; reconcile these before freezing numbers:
+1. Bonus shape: compound growth, first step about 10% (not 20%), tail keeps #12+ worthwhile. Re-run the tuner with the audit's constraint below.
+2. Audit #7 vs harness: the harness lifts the bonus onto group payouts (`bonusAppliesToGroup`); the audit says the bonus already feeds raid/bounty POWER and applying it to payouts too
+   double-dips (x2.7 each at #11, Mochi x1.2 more). Choose ONE lever, then re-tune. Quick test: `--eval` with `bonusAppliesToGroup:false`.
+3. `costBase` about 1.075 (not 1.05) per the tuner; re-check against 1 above.
+4. Redefine the Vow end (all 7 eligibility checks) and the throttle metric (`spendable = raw - sweet` over 600) per audit #3/#8; the harness's `recoveryFloor` knob then matters
+   more, so re-run it with that metric (`model_v2.js` currently uses the multi ratio).
+5. Add to the Vow: `/rps`, market listing, and a `/rob` win cap (audit #1, #2, #4, #5); sink for withheld raid share (audit #6); migration for existing rebirthers (audit #7).
+6. Then: architect pass for the technical design, a fresh audit, a release-reviewer check; fold in the product-owner items in section 10.
