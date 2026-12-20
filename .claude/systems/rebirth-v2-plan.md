@@ -418,3 +418,24 @@ The harness and the audit disagree with the v1 plan in compatible ways; reconcil
    more, so re-run it with that metric (`model_v2.js` currently uses the multi ratio).
 5. Add to the Vow: `/rps`, market listing, and a `/rob` win cap (audit #1, #2, #4, #5); sink for withheld raid share (audit #6); migration for existing rebirthers (audit #7).
 6. Then: architect pass for the technical design, a fresh audit, a release-reviewer check; fold in the product-owner items in section 10.
+
+## 14. Round 2, step 1: which lever does the rebirth bonus pull (harness result, 2026-12-20)
+
+Compared with `tune.js --eval` on the tuned shape (compound bonus, 10 guild member): **A = stats only** (`bonusAppliesToGroup:false`: bonus lifts work/passive/bank, the original plan) vs
+**B = stats + group payouts** (`bonusAppliesToGroup:true`). The harness does NOT model power (tier odds / success chance), so the audit's double-dip question is not covered by these numbers.
+
+| | A: stats only (best of 48 re-tuned sets) | B: stats + payouts (tuned set #1: 10% first, +9% compound, cost 1.075) |
+|---|---|---|
+| Score (0 = all targets met) | 570 (payback target missed badly) | 0.31 |
+| Guild payback at #1 / #5 / #10 | 596 / 741 / 1,633 d | 205 / 225 / 211 d (constant model); 106 / 121 / ~125 d (pooled) |
+| Income gained per rebirth at max | x1.03, falling to x1.015 | about x1.09, steady through #13 |
+| Climb per rebirth | 106 d at #1, 122 d at #10 | 112 d at #1, 100 d at #10, 98 d at #11 |
+| 10 back-to-back rebirths | 1,144 d, income x1.30 | 1,058 d, income x2.38 |
+| Solo, 10 rebirths | 5,971 d, income x2.97 | similar (stat income only for solos) |
+
+**Reading:** the stat lever is the right one for SOLO players (it lifts all their income) and the wrong one for guild/merc players, for whom it touches only ~20% of income, so rebirth never
+pays back (payback 600-1,600 d even with a 210% bonus). The payout lever fixes payback at a modest first step (10%), keeps climbs near 100 d, and leaves the repeat-rebirth cost high
+(about 1,000 d for 10 rebirths). Payouts are also the visible lever for players ("+X% on raid, bounty and heist winnings").
+
+**Open (needs a raid/bounty power model before freezing):** keep the rebirth % inside team/bounty POWER (existing rebirthers unchanged, top players are success-capped so it adds ~nothing there,
+mid-tier guilds get a bonus tier/odds lift on top of the payout lift) or remove it from power (clean single lever, but it lowers power for existing rebirthers and needs a migration check).
