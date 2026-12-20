@@ -304,7 +304,7 @@ player-feel review (product-owner), then an architect pass, then a fresh audit, 
 
 **Round 1 status**
 - Player-feel review (product-owner): DONE, summarized below.
-- Abuse audit (balance-auditor, code-grounded): launched, report NOT yet recorded here. If missing, rerun with the brief in section 3/4/6.
+- Abuse audit (balance-auditor, code-grounded): DONE, recorded in section 11.
 - Simulation + tuning harness v2 (developer): launched; writes `model_v2.js`, `tune.js`, `README.md` under `.claude/reference/rebirth-sim/`.
   Check `git status` for uncommitted files there and run `node .claude/reference/rebirth-sim/model_v2.js --selftest` before trusting it.
 
@@ -338,3 +338,33 @@ player-feel review (product-owner), then an architect pass, then a fresh audit, 
 repeat-rebirth exploit for 10 rebirths at least 600 d, solo not punished more than about 2x relative to their own first climb); apply audit mitigations and the feel
 items; architect pass for the technical design (data model, touch points, web parity). 3. Round 3: fresh audit against the revised design plus a release-reviewer
 check of the numbers. Stop when no CRITICAL/HIGH remain.
+
+## 11. Round 1 abuse audit (code-grounded; fold into round 2)
+
+| # | Sev | Channel (code) | Problem | Mitigation |
+|---|---|---|---|---|
+| 1 | CRITICAL | `/rps` (`games/rps.js` callback) | Untaxed zero-sum wager: no cooldown, no cap, not covered by the Vow. A friend loses on purpose, balances double each round; 100% round-trip retention in any amount, which breaks the plan's "round trips cost ~51%" argument. | Extend the Vow to `/rps` (either party vowed); tax winnings like `/give` (30%) or bet cap + cooldown. |
+| 2 | CRITICAL | `/rob` (`rob.js`) | Tax-free transfer of 25-50% of the target's liquid potatoes; a poor robber's chance is ~0.25, a failed rob fines only the robber's tiny balance and is never credited to the target. A colluding friend with a huge liquid stack is robbed hourly (~9% expected per attempt, unbounded). | Keep the robber vowed until ALL eligibility checks pass; cap a robber's win at a multiple of their own current work gain. |
+| 3 | HIGH | Vow end `currentWorkMulti/reference = 1` | Real tiers: ratio 0.40 after shops, 0.57 at 49.5B spent, 0.75 at 199B, 0.88 at 339B, 1.00 only after the last work tier (+100 at 0.5%, 5B/try): the Vow ends at ~458B, 46% of the ~1.0T bill, leaving ~540B of funding window; the end date is luck-driven. Also `statGrantAdds` credits raw and sweet together, so Metal King (+2/+6/+12), Stat Bounty (+0.2), Tower and Sweet raise the raw multi and end the Vow with no regrade progress. | Decouple the Vow from the throttle: the Vow ends when all 7 `checkRebirthEligibility` checks pass. Measure progress on the resettable part only: `spendable = raw - sweet` (a constant 600 at rebirth). |
+| 4 | HIGH | Companion market (`validateListingRequest`) | Min price 50k-25M, NO maximum; tax 5%. A friend lists a Common at 100B and the pre-rebirth player buys it; ~10% round trip at any size, the cheapest laundering route after #1/#2. | Cap listing price (~40x the floor x level multiplier); Vow check on the seller. |
+| 5 | HIGH | Two market payout paths (`companionMarket.js attemptBuy`, `companionBuy.js:70`, plus web `doBuy`) | Both remove the listing under `updateStatFieldsWithLock` BEFORE paying `listing.sellerId`. A Vow check placed after that destroys the escrowed companion. | Check the Vow BEFORE the lock write, in all three places; never refuse after escrow release. |
+| 6 | HIGH | "Withheld share goes to the guild bank" | `guildBank.js` withdraw needs only leader/co-leader: a rebirther leading a solo/alt guild withdraws it once the Vow ends (treasury interest compounds meanwhile, bank caps at 2.5B). Direct-payout mode gives `remainingBankSpace` 0, so where it goes is undefined. | Send the withheld share to a sink (house account or Spud Keep pot), not the guild bank. |
+| 7 | HIGH | Live-read constants (`getRebirthBonusPercent`) | Raising the bonus and keying cost to `rebirthCount` changes every existing rebirther at merge. The bonus is already inside raid/bounty POWER (`raidFactory.js:71`, tier choice); also applying it to payouts double-dips (x2.7 each at #11, Mochi x1.2 more). | Pick ONE lever (power OR payout); gate behind a migration snapshotting existing counts. |
+| 8 | MED | Throttle on raw multi (includes sweet) | Sweet-heavy players start ~0.39, sweet-light players sit at the 0.25 floor; bounty tier selection already depends on power, so the throttle double-penalizes. | Use `spendable / 600`; throttle bounty REWARDS only, not tier selection. |
+| 9 | MED | Raid loss side (`removeFromBankOrPurse`) | If the rebirther's loss share is scaled down, either members cover the gap (reason to kick) or money is created. | Decide: void the difference (recommended). |
+| 10 | MED | Web parity | `gromp-economy` has `give`, `rob`, `coinflip`; `gromp-companions` has market `buy`. A bot-only Vow is bypassed via the web. | Ship the Vow to both in one release. |
+| 11 | LOW | Carry-over fields | `computeRebirthState` writes only the listed fields: `safehouses` balances, `additionalSafehouseStorage`, `activePotion` all survive. Pending pools can be collected just before rebirth (cash is wiped anyway); the real leak is timing (rebirth right after the 8pm cron, then collect); a `SET 0` can race a cron `ADD`. | Forfeit safehouse balances as planned; atomic writes for the pools. |
+| 12 | LOW | Small | Starch `/give` tax applies and capacity resets to 250; guild bank capped 2.5B; `kick.js:76` sets no switch timer; Ancient free steps skip the cost multiplier; `/bet` only matters in admin events. | None now. |
+
+**Plan assumptions the audit found false or unverified:** "the factor fades after about the first third" (false: ~0.4 after shops, 1.0 only after the last +100 tier,
+luck-driven); "round trips cost ~51%" (false, #1/#2/#4); "merc rebirther keeps full bounty rewards" (partly false, #8); "starts near 0.35" (true only with sweet 215);
+"catch-up could boost a reset account" (verified NOT: `getCatchUpBonus` reads `totalEarnings`, untouched by rebirth; alts do get catch-up); "guild switch cooldown covers
+the alt-guild trick" (moot: the factor is per user and follows them); "forfeiting pending pools is a cost" (cosmetic, #11).
+
+**Fix first (auditor's ranking):** 1) close `/rps` (Vow, tax, cooldown); 2) close `/rob` (vowed until eligible, capped win); 3) redefine the Vow end condition and progress
+metric (#3, #8), decoupled from the throttle; 4) cap market listing prices and check the Vow before escrow release on both bot paths and web; 5) send withheld raid shares to a
+sink, and resolve #7 (retroactive bonus/cost change and the double-dip) before merging constants.
+
+**Design consequences for round 2:** (a) the Vow is a separate flag that ends only at full eligibility; (b) the throttle uses `spendable = raw - sweet` over 600 and scales
+bounty rewards/raid share, not tier selection; (c) the bonus feeds EITHER power OR payouts, not both (the harness's `bonusAppliesToGroup` should be re-evaluated against this);
+(d) withheld raid share goes to a sink; (e) the Vow's blocked list gains `/rps` and market LISTING; (f) migration for existing rebirthers.
