@@ -59,27 +59,6 @@ const ONBOARDING_PAGES = [
         ]
     },
     {
-        title: "Rebirth — Prestige Reset",
-        description: "Once every shop tier AND every regrade track is fully maxed, `/rebirth` becomes available.",
-        fields: [
-            {
-                name: "What resets",
-                value: "Potatoes, banked potatoes, shop tiers, and regrade progress — back to the start.",
-                inline: false,
-            },
-            {
-                name: "What you keep",
-                value: "Achievements, personal records, starches, and every permanent buff you've earned.",
-                inline: false,
-            },
-            {
-                name: "The reward",
-                value: "A live percentage bonus that grows bigger with every rebirth you complete (up to +100%), applied automatically to your Work Multiplier, Passive Income, and Bank Capacity forever — it keeps scaling with whatever you rebuild afterward, not a one-time amount.",
-                inline: false,
-            },
-        ]
-    },
-    {
         title: "Guilds & Raids",
         description: "Team up for shared goals and bigger rewards.",
         fields: [
