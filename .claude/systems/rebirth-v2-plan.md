@@ -439,3 +439,28 @@ pays back (payback 600-1,600 d even with a 210% bonus). The payout lever fixes p
 
 **Open (needs a raid/bounty power model before freezing):** keep the rebirth % inside team/bounty POWER (existing rebirthers unchanged, top players are success-capped so it adds ~nothing there,
 mid-tier guilds get a bonus tier/odds lift on top of the payout lift) or remove it from power (clean single lever, but it lowers power for existing rebirthers and needs a migration check).
+
+## 15. Decision: the rebirth bonus lifts work multi / passive / bank ONLY (2026-12-20, user)
+
+The user chose stats only: no payout increase. Section 14's option A. Consequences found with the harness (`bonusAppliesToGroup:false`, 48-set + 72-set searches):
+
+- **With the recovery throttle ON** (floor .45), no parameter set meets the payback target: the best scores 570; guild payback is 596 d at #1 and 1,633 d at #10 even with a 210% bonus, because the bonus touches only
+  ~20% of a guild/merc player's income and the throttle then cuts their group income during the climb. Rebirth would be a net loss for guild/merc players; it would effectively be a solo-only feature.
+- **With the throttle OFF** (floor 1.0) the best set found is: compound bonus, first +50%, +10 points per step (cap 300%, tail 2%), cost base 1.02. Score 140 (the remaining miss is guild payback 0 d at #1:
+  rebirth is free for guild players because group income survives the reset).
+
+  | (10B guild / merc 4B / solo / casual) | #1 | #5 | #10 |
+  |---|---|---|---|
+  | Guild climb (d) | 86 | 86 | 84 |
+  | Guild payback (d) | 0 | 161 | 159 |
+  | Merc climb (d) | 191 | 178 | 156 |
+  | Solo climb (d) | 629 | 475 | 331 |
+  | Casual climb (d) | 1001 | 745 | 514 |
+
+  After 10 rebirths: guild 859 d, income x1.37; merc 1,753 d, x1.75; solo 4,674 d, x3.38; casual 7,341 d, x3.49. After 25: x1.47 / x1.96 / x4.06 / x4.20. Inflation: +326% total bonus.
+- **Two-sided effect:** stats-only lifts solos far more than guild/merc players (x3.4 vs x1.4 after 10 rebirths) and shrinks solo climbs by about half (629 d to 331 d), eroding "not trivial to repeat" for them, while guild players gain
+  little. A smaller bonus (e.g. +30% first, +8% step) cuts that inflation but also cuts the guild gain.
+
+**Open decision (user):** keep the recovery throttle (guild/merc "same boat", but rebirth stops being worth it for them) or drop it (guild/merc rebirth cheaply about every 3 months for a modest permanent gain, treating rebirth as the
+sink for income that has nothing left to buy; not "same boat" as solos). The harness favours dropping it. Vow, forfeits, safehouse clamp and the abuse mitigations in section 11 are unaffected either way. If the throttle is dropped,
+section 4's recovery factor and the safehouse storage clamp (which reuses the recovery ratio) need rethinking: the clamp could stand alone on bank capacity.
