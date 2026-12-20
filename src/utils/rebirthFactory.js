@@ -1,4 +1,4 @@
-const { shops, Rebirth, Bank, Starch, REGRADE_CAPS } = require("../utils/constants");
+const { shops, Rebirth, Bank } = require("../utils/constants");
 const companionFactory = require("../utils/companionFactory");
 
 function getShopMax(shopId) {
@@ -100,26 +100,6 @@ function healBaseDrift(userDetails) {
     }
     return healedSweetPotatoBuffs;
 }
-
-// "Maxed" requires every base shop tier AND every regrade track fully complete — the
-// full-completion gate, not just the two the player happens to have finished. Returns
-// what's still missing so the command can tell them exactly what's left instead of a
-// bare "not eligible."
-function checkRebirthEligibility(userDetails) {
-    const checks = [
-        { label: 'Work Multiplier shop', done: isShopBaseMaxed(getBaseValue(userDetails, 'workMultiplierAmount'), 'workShop') },
-        { label: 'Passive Income shop', done: isShopBaseMaxed(getBaseValue(userDetails, 'passiveAmount'), 'passiveIncomeShop') },
-        { label: 'Bank Capacity shop', done: isShopBaseMaxed(getBaseValue(userDetails, 'bankCapacity'), 'bankShop') },
-        { label: 'Starch Capacity shop', done: userDetails.maxStarches >= getShopMax('starchShop') },
-        { label: 'Work Multiplier regrade', done: userDetails.regrades.workMulti.regradeAmount >= REGRADE_CAPS.workMulti },
-        { label: 'Passive Income regrade', done: userDetails.regrades.passiveAmount.regradeAmount >= REGRADE_CAPS.passiveAmount },
-        { label: 'Bank Capacity regrade', done: userDetails.regrades.bankCapacity.regradeAmount >= REGRADE_CAPS.bankCapacity },
-    ];
-
-    const missing = checks.filter(c => !c.done).map(c => c.label);
-    return { eligible: missing.length === 0, missing };
-}
-
 // The % a given completed rebirth count grants, LIVE — not a one-time snapshot folded
 // into a stat, but a percentage recomputed fresh every time it's read (see
 // getLiveRebirthPercent below). 0 rebirths = 0%. BASE_BONUS_PERCENT at rebirthCount 1,
@@ -151,54 +131,9 @@ function getLiveRebirthPercent(userDetails) {
     const mochiBonus = companionFactory.getActivePerkValue(userDetails, "rebirthBonusPercent");
     return basePercent * (1 + mochiBonus);
 }
-
-// Pure preview of what rebirthing right now would change your live percentage to,
-// without committing anything — used by the confirmation embed.
-function previewRebirthBonus(userDetails) {
-    const currentRebirthCount = userDetails.rebirthCount || 0;
-    const nextRebirthCount = currentRebirthCount + 1;
-    return {
-        rebirthNumber: nextRebirthCount,
-        currentPercent: getLiveRebirthPercent(userDetails),
-        nextPercent: getRebirthBonusPercent(nextRebirthCount) * (1 + companionFactory.getActivePerkValue(userDetails, "rebirthBonusPercent"))
-    };
-}
-
-// Computes the full set of fields a rebirth writes. Wipes potatoes and bankStored (both
-// are the same currency, just split across two pools — leaving bankStored untouched
-// would let a player dodge the reset by banking everything right before rebirthing) and
-// the base+regrade portion of every grindable stat, but keeps sweetPotatoBuffs,
-// achievements, records, and starches exactly as they were. Unlike the old flat/snapshot
-// design, rebirth no longer writes any bonus into sweetPotatoBuffs at all — the reward is
-// purely rebirthCount going up, which raises the LIVE percentage getLiveRebirthPercent
-// reads at every real usage site. sweetPotatoBuffs is carried through unchanged (whatever
-// came from Sweet Potato / Metal Potato encounters).
-function computeRebirthState(userDetails) {
-    return {
-        potatoes: 0,
-        bankStored: 0,
-        workMultiplierAmount: 1 + userDetails.sweetPotatoBuffs.workMultiplierAmount,   // base default 1
-        passiveAmount: 0 + userDetails.sweetPotatoBuffs.passiveAmount,                 // base default 0
-        bankCapacity: Bank.STARTING_CAPACITY + userDetails.sweetPotatoBuffs.bankCapacity, // base default Bank.STARTING_CAPACITY — a rebirth shouldn't leave you with less rob protection than a fresh account gets
-        maxStarches: Starch.STARTING_CAPACITY,                                         // base default, no buff component
-        sweetPotatoBuffs: userDetails.sweetPotatoBuffs,
-        regrades: {
-            workMulti: { regradeAmount: 0, failStack: 0 },
-            passiveAmount: { regradeAmount: 0, failStack: 0 },
-            bankCapacity: { regradeAmount: 0, failStack: 0 },
-            // Work Chain progress survives rebirth (2026-10-13): it grants a convenience (more /work auto-chain links), not stat power, and the shop upgrades it builds on are likewise kept, so wiping a ~100B-potato chase would be pure punishment.
-            workChain: userDetails.regrades?.workChain ?? { regradeAmount: 0, failStack: 0 }
-        },
-        rebirthCount: (userDetails.rebirthCount || 0) + 1
-    };
-}
-
 module.exports = {
-    checkRebirthEligibility,
     getRebirthBonusPercent,
     getLiveRebirthPercent,
-    previewRebirthBonus,
-    computeRebirthState,
     getShopMax,
     isShopBaseMaxed,
     REGRADE_KEY,

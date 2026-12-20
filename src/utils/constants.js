@@ -770,7 +770,7 @@ const CinderrootTreasuryBonusPercent = [0.25, 0.33, 0.42, 0.50, 0.58, 0.67, 0.75
 // Starch investing (systems/starch-trading.md). STARTING_CAPACITY must stay in sync with
 // shops[starchShop].items[0].currentAmount, same "single source of truth shared by the
 // default and the shop's first tier" precedent Bank.STARTING_CAPACITY already sets above —
-// getDefaultUserFields and rebirthFactory.computeRebirthState both read this rather than
+// getDefaultUserFields and the (since removed) rebirth reset both read this rather than
 // each hardcoding their own copy, closing off the exact class of bug that would otherwise
 // let the two silently drift apart (rebirth resetting a player to a stale, pre-rebalance
 // default while new accounts get the current one).
@@ -891,6 +891,9 @@ const Rob = {
 // compounding-avoidance reasoning as every companion perk (see systems/companions.md): a
 // flat number sized right for an early rebirth becomes negligible after several more.
 // Unlimited rebirths; each one costs redoing the entire shop+regrade grind from scratch.
+// NOTE (2026-12-20): `/rebirth` was removed (direct instruction; see .claude/systems/rebirth-v2-plan.md for why: a stats-only bonus could not reach a
+// balance between reward and abuse surface). No new rebirths can happen; these constants now only drive the LIVE bonus that players who already
+// rebirthed keep (rebirthFactory.getRebirthBonusPercent / getLiveRebirthPercent), so the numbers below must not be changed lightly.
 const Rebirth = {
     BASE_BONUS_PERCENT: 0.05,   // rebirth #1
     BONUS_PERCENT_STEP: 0.095,  // +9.5% per subsequent rebirth
@@ -2092,7 +2095,7 @@ const HelpTopics = [
         id: "overview",
         label: "Overview",
         description: "What Leash Gromp is and how the core loop works",
-        content: "Leash Gromp is a potato economy game. Run `/work` on a cooldown to earn potatoes, spend them in the `/shop` (via `/buy`) to grow your stats, and stash them in `/bank` so they're safe from `/rob`. Once a stat is maxed in the shop, `/regrade` pushes it further; once everything's shop-maxed and regrade-capped, `/rebirth` resets your progress for a permanent boost that makes the next climb faster. Join a guild to team up on raids and shared Guild Contracts, or go it alone as a Mercenary. Use `/help topic:<name>` for details on any of these, or `/help topic:commands` for the full command list."
+        content: "Leash Gromp is a potato economy game. Run `/work` on a cooldown to earn potatoes, spend them in the `/shop` (via `/buy`) to grow your stats, and stash them in `/bank` so they're safe from `/rob`. Once a stat is maxed in the shop, `/regrade` pushes it further. Join a guild to team up on raids and shared Guild Contracts, or go it alone as a Mercenary. Use `/help topic:<name>` for details on any of these, or `/help topic:commands` for the full command list."
     },
     {
         id: "work",
@@ -2107,12 +2110,9 @@ const HelpTopics = [
     },
     {
         id: "progression",
-        label: "Shops, Regrade & Rebirth",
+        label: "Shops & Regrade",
         description: "How to permanently grow your stats over time, with real caps",
-        content: "`/shop` lists every stat track (work multiplier, passive income, bank capacity, starch capacity) and its purchasable tiers — buy the next with `/buy`. Shop tiers top out at: work multiplier 100x, passive income 60,000,000/day, bank capacity 1,000,000,000.\n\nOnce a track is shop-maxed, `/regrade` pushes it further with potatoes at a shrinking success chance — 50% on the very first attempt down to 0.5% on the hardest, with a pity `failStack` that adds to your NEXT attempt's chance on every failure. Regrade caps per track (added on top of the shop max above): work multiplier +500 (600x total), passive income +600,000,000/day, bank capacity +103,000,000,000 — fully maxing bank capacity's regrade makes your bank genuinely UNLIMITED from that point on, not just a bigger number.\n\nOnce every shop tier AND every regrade track is maxed, `/rebirth` wipes your shop tiers, regrades, potatoes, and banked potatoes back to defaults — but keeps your permanent buffs, achievements, and starches — in exchange for a LIVE percentage bonus to your effective work multiplier/passive income/bank capacity: 5% at rebirth #1, +9.5% per rebirth after that, capped at 100% from rebirth #11 on. Only your CURRENT rebirth count's percentage applies (it isn't cumulative across past rebirths) — unlimited rebirths, each one redoing the grind from scratch."
-    },
-    {
-        id: "guilds",
+        content: "`/shop` lists every stat track (work multiplier, passive income, bank capacity, starch capacity) and its purchasable tiers — buy the next with `/buy`. Shop tiers top out at: work multiplier 100x, passive income 60,000,000/day, bank capacity 1,000,000,000.\n\nOnce a track is shop-maxed, `/regrade` pushes it further with potatoes at a shrinking success chance — 50% on the very first attempt down to 0.5% on the hardest, with a pity `failStack` that adds to your NEXT attempt's chance on every failure. Regrade caps per track (added on top of the shop max above): work multiplier +500 (600x total), passive income +600,000,000/day, bank capacity +103,000,000,000 — fully maxing bank capacity's regrade makes your bank genuinely UNLIMITED from that point on, not just a bigger number.",
         label: "Guilds",
         description: "Creating, joining, and growing a guild, with real shop/level tables",
         content: "`/create-new-guild` starts a guild, `/join-guild` joins one you've been invited to — one guild at a time (`/leave` first to switch). `/guild-bank` deposits (taxed 5,000 flat + 5%) or withdraws (free, Co-Leader+) the shared bank; `/guild-upgrade` spends it on two shop ladders (cost → new total):\n\n**Bank Capacity** (13 tiers): 1M→10M, 10M→25M, 25M→50M, 50M→100M, 100M→200M, 200M→400M, 400M→600M, 400M→800M, 400M→1B, 600M→1.2B, 600M→1.5B, 800M→2B, 800M→2.5B.\n**Member Cap** (4 tiers): 5M→8 members, 20M→12, 60M→17, 150M→25.\n\n**Guild Level** (computed live off raid wins, never resets) — wins needed / raid reward multiplier / raid cooldown skip-chance it grants: L1 0/1.00x/0%, L2 6/1.30x/3%, L3 19/1.70x/7%, L4 44/2.30x/10%, L5 100/3.00x/13%, L6 200/4.00x/17%, L7 375/5.20x/20%, L8 750/6.70x/23%, L9 1,500/8.30x/27%, L10 (max) 3,000/10.00x/30%.\n\n**Guild Buff** (`/set-buff`, one active at a time, Co-Leader+, 15-min switch cooldown) scales with Guild Level: `workMulti` +6% (L1) → +15% (L10, capped); `workTimer` 6% → 25% chance to skip `/work`'s cooldown; `raidTimer` 6% → 25% chance to skip your guild's raid cooldown on a win; `robChance` +6% → +20% to `/rob` for guild members. Guild treasury interest also scales with Guild Level — 0.1%/member/day at L1 up to 2%/member/day at L10 (the one credit allowed to push past bank capacity). See `/help topic:cinderroot` for the rare guild raid companion that boosts several of these further, and `/help topic:spud-keep` for the daily territory contest guilds compete in."

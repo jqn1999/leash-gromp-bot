@@ -1,4 +1,4 @@
-const { checkRebirthEligibility, getRebirthBonusPercent, getLiveRebirthPercent, previewRebirthBonus, computeRebirthState, healBaseDrift } = require('../rebirthFactory');
+const { getRebirthBonusPercent, getLiveRebirthPercent, healBaseDrift } = require('../rebirthFactory');
 const { Rebirth, Bank, Starch } = require('../constants');
 
 function maxedUser(overrides = {}) {
@@ -20,78 +20,6 @@ function maxedUser(overrides = {}) {
         ...overrides,
     };
 }
-
-describe('checkRebirthEligibility', () => {
-    test('a brand-new account is missing every requirement', () => {
-        const fresh = {
-            workMultiplierAmount: 1, passiveAmount: 0, bankCapacity: 0, maxStarches: 250,
-            sweetPotatoBuffs: { workMultiplierAmount: 0, passiveAmount: 0, bankCapacity: 0 },
-            regrades: {
-                workMulti: { regradeAmount: 0, failStack: 0 },
-                passiveAmount: { regradeAmount: 0, failStack: 0 },
-                bankCapacity: { regradeAmount: 0, failStack: 0 }
-            },
-        };
-        const result = checkRebirthEligibility(fresh);
-        expect(result.eligible).toBe(false);
-        expect(result.missing).toHaveLength(7);
-    });
-
-    test('fully maxed base shops and regrades are eligible, regardless of sweetPotatoBuffs on top', () => {
-        const result = checkRebirthEligibility(maxedUser());
-        expect(result).toEqual({ eligible: true, missing: [] });
-    });
-
-    test('sweetPotatoBuffs does not count toward the base-shop requirement — one buff point short of true shop-max base is still ineligible', () => {
-        // workMultiplierAmount here is buff-inflated to LOOK maxed, but the underlying
-        // base (effective - buffs - regrade) is 99, one short of the shop's real max of
-        // 100 — the exact bug class this check exists to prevent (a player using an
-        // earned buff to skip actually finishing the shop).
-        const almostMaxed = maxedUser({
-            workMultiplierAmount: 99 + 500 + 5, // base 99, not 100
-        });
-        const result = checkRebirthEligibility(almostMaxed);
-        expect(result.eligible).toBe(false);
-        expect(result.missing).toEqual(['Work Multiplier shop']);
-    });
-
-    test('reports every unmet requirement, not just the first', () => {
-        const onlyWorkMultiDone = maxedUser({
-            passiveAmount: 100000,
-            bankCapacity: 100000,
-            maxStarches: 250,
-            regrades: {
-                workMulti: { regradeAmount: 500, failStack: 0 },
-                passiveAmount: { regradeAmount: 0, failStack: 0 },
-                bankCapacity: { regradeAmount: 0, failStack: 0 }
-            },
-        });
-        const result = checkRebirthEligibility(onlyWorkMultiDone);
-        expect(result.eligible).toBe(false);
-        expect(result.missing).toEqual(expect.arrayContaining([
-            'Passive Income shop', 'Bank Capacity shop', 'Starch Capacity shop',
-            'Passive Income regrade', 'Bank Capacity regrade'
-        ]));
-        expect(result.missing).not.toContain('Work Multiplier shop');
-        expect(result.missing).not.toContain('Work Multiplier regrade');
-    });
-
-    // Starch shop grew from 5 tiers (max 10,000) to 7 (max 50,000) on 2026-09-12, direct
-    // instruction — rebirth's own eligibility check reads the shop's last tier dynamically
-    // (getShopMax('starchShop')), so this bar moved too, on purpose (confirmed with the
-    // player rather than assumed): a roster that was rebirth-ready at the old 10,000 cap
-    // is no longer ready until they've bought the new 25,000/50,000 tiers as well.
-    test('the old 5-tier max (10,000) no longer satisfies the Starch Capacity shop requirement — the new tiers raised the bar', () => {
-        const result = checkRebirthEligibility(maxedUser({ maxStarches: 10000 }));
-        expect(result.eligible).toBe(false);
-        expect(result.missing).toEqual(['Starch Capacity shop']);
-    });
-
-    test('the new 7-tier max (50,000) satisfies the Starch Capacity shop requirement', () => {
-        const result = checkRebirthEligibility(maxedUser({ maxStarches: 50000 }));
-        expect(result.eligible).toBe(true);
-    });
-});
 
 describe('getRebirthBonusPercent', () => {
     test('0 rebirths (never rebirthed) is 0%', () => {
@@ -145,66 +73,6 @@ describe('getLiveRebirthPercent', () => {
             companions: { owned: [{ instanceId: 'mochi-a', id: 'mochi', workCount: 0 }], active: 'mochi-a', ownedCount: 1, mythicOwnedCount: 1 }
         });
         expect(getLiveRebirthPercent(user)).toBeCloseTo(0.05 * 1.20);
-    });
-});
-
-describe('previewRebirthBonus', () => {
-    test('a fresh account previews current 0% going to 5% at rebirth #1', () => {
-        const preview = previewRebirthBonus(maxedUser({ rebirthCount: 0 }));
-        expect(preview.rebirthNumber).toBe(1);
-        expect(preview.currentPercent).toBe(0);
-        expect(preview.nextPercent).toBeCloseTo(0.05);
-    });
-
-    test('a returning rebirther previews their current live percent going up to the next step', () => {
-        const preview = previewRebirthBonus(maxedUser({ rebirthCount: 1 }));
-        expect(preview.rebirthNumber).toBe(2);
-        expect(preview.currentPercent).toBeCloseTo(0.05);
-        expect(preview.nextPercent).toBeCloseTo(0.145);
-    });
-});
-
-describe('computeRebirthState', () => {
-    test('wipes potatoes, bankStored, and every regrade track back to zero', () => {
-        const result = computeRebirthState(maxedUser({ potatoes: 999999999, bankStored: 888888888 }));
-        expect(result.potatoes).toBe(0);
-        expect(result.bankStored).toBe(0);
-        expect(result.regrades).toEqual({
-            workMulti: { regradeAmount: 0, failStack: 0 },
-            passiveAmount: { regradeAmount: 0, failStack: 0 },
-            bankCapacity: { regradeAmount: 0, failStack: 0 },
-            // Work Chain track is carried through, not wiped (a user without one gets the zero default).
-            workChain: { regradeAmount: 0, failStack: 0 }
-        });
-    });
-
-    test('resets each grindable stat to its base default plus sweetPotatoBuffs UNCHANGED — no rebirth bonus baked in anymore', () => {
-        const user = maxedUser();
-        const result = computeRebirthState(user);
-
-        expect(result.workMultiplierAmount).toBe(1 + 5);
-        expect(result.passiveAmount).toBe(0 + 10000);
-        expect(result.bankCapacity).toBe(Bank.STARTING_CAPACITY + 100000);
-        expect(result.maxStarches).toBe(Starch.STARTING_CAPACITY);
-    });
-
-    test('sweetPotatoBuffs carries forward exactly as-is — rebirth no longer writes into it', () => {
-        const user = maxedUser();
-        const result = computeRebirthState(user);
-        expect(result.sweetPotatoBuffs).toEqual(user.sweetPotatoBuffs);
-    });
-
-    test('increments rebirthCount from whatever it already was, defaulting a missing/undefined count to 0 first', () => {
-        expect(computeRebirthState(maxedUser({ rebirthCount: 4 })).rebirthCount).toBe(5);
-        expect(computeRebirthState(maxedUser({ rebirthCount: undefined })).rebirthCount).toBe(1);
-    });
-
-    test('the reward is purely rebirthCount going up — the live percentage for the new count is bigger than the old one', () => {
-        const before = maxedUser({ rebirthCount: 1 });
-        const after = computeRebirthState(before);
-        expect(getLiveRebirthPercent(before)).toBeCloseTo(getRebirthBonusPercent(1));
-        expect(getLiveRebirthPercent({ ...before, rebirthCount: after.rebirthCount })).toBeCloseTo(getRebirthBonusPercent(2));
-        expect(getRebirthBonusPercent(2)).toBeGreaterThan(getRebirthBonusPercent(1));
     });
 });
 

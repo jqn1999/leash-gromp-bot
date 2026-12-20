@@ -720,7 +720,7 @@ class EmbedFactory {
             });
             // starchCapacityPercent (Elder Rootbeard) is the only live modifier for this
             // stat — no rebirth/world-buff/potion component touches maxStarches at all
-            // (rebirthFactory.computeRebirthState resets it to Starch.STARTING_CAPACITY
+            // (the (since removed) rebirth reset resets it to Starch.STARTING_CAPACITY
             // with no buff term, unlike work/passive/bank). Found missing entirely here
             // 2026-09-28 (player-reported: "my starch capacity didn't increase with
             // rootbeard on") — the underlying mechanic was always correct (buyStarch.js/
@@ -4132,122 +4132,9 @@ class EmbedFactory {
         return embed;
     }
 
-    createRebirthNotEligibleEmbed(userDisplayName, userId, userAvatar, missing) {
-        const avatarUrl = getUserAvatar(userId, userAvatar);
-        const embed = new EmbedBuilder()
-            .setTitle(`${userDisplayName} isn't ready to rebirth yet`)
-            .setDescription(`Rebirth requires every base shop tier AND every regrade track fully maxed out. Still needed:\n${missing.map(m => `❌ ${m}`).join('\n')}`)
-            .setColor("Grey")
-            .setThumbnail(avatarUrl)
-            .setFooter({ text: "Made by Beggar" })
-            .setTimestamp(Date.now())
-        return embed;
-    }
-
-    // preview: previewRebirthBonus(userDetails)'s output — computed by the caller so the
-    // exact same numbers this embed shows are what committing will actually change.
-    createRebirthPreviewEmbed(userDisplayName, userId, userAvatar, preview) {
-        const avatarUrl = getUserAvatar(userId, userAvatar);
-        const currentText = `${(preview.currentPercent * 100).toFixed(1)}%`;
-        const nextText = `${(preview.nextPercent * 100).toFixed(1)}%`;
-        const fields = [
-            {
-                name: `Resets to zero:`,
-                value: `Potatoes, banked potatoes, all 3 regrade tracks, and the shop-purchased portion of Work Multiplier / Passive Income / Bank Capacity / Starch Capacity`,
-                inline: false,
-            },
-            {
-                name: `Kept:`,
-                value: `Achievements, personal records, starches, and every permanent buff you've earned (Sweet Potato, Metal Potato, raids, quests)`,
-                inline: false,
-            },
-            {
-                name: `Permanent gain:`,
-                value: `Your live rebirth bonus goes from ${currentText} to ${nextText} of your current Work Multiplier / Passive Income / Bank Capacity, always — this isn't a one-time amount, it keeps applying to whatever those stats grow to afterward, forever, until your next rebirth raises it again.`,
-                inline: false,
-            },
-            {
-                name: `This will be rebirth #:`,
-                value: `${preview.rebirthNumber}`,
-                inline: true,
-            },
-        ];
-
-        const embed = new EmbedBuilder()
-            .setTitle(`${userDisplayName}, rebirth? This cannot be undone.`)
-            .setDescription(`You're maxed out on every shop tier and every regrade track. Confirm to reset and gain a permanent boost — decline and nothing changes.`)
-            .setColor("Yellow")
-            .setThumbnail(avatarUrl)
-            .setFooter({ text: "Made by Beggar" })
-            .setTimestamp(Date.now())
-            .setFields(fields)
-        return embed;
-    }
-
-    createRebirthCancelledEmbed(userDisplayName, userId, userAvatar) {
-        const avatarUrl = getUserAvatar(userId, userAvatar);
-        const embed = new EmbedBuilder()
-            .setTitle(`${userDisplayName} backed out`)
-            .setDescription(`Nothing was reset — your progress is untouched, rebirth whenever you're ready.`)
-            .setColor("Grey")
-            .setThumbnail(avatarUrl)
-            .setFooter({ text: "Made by Beggar" })
-            .setTimestamp(Date.now())
-        return embed;
-    }
-
-    // userDetails: the merged post-rebirth record (needs both rebirthCount and
-    // companions to compute the live bonus) — shows the true effective stat, not just
-    // the raw base+sweetPotatoBuffs computeRebirthState wrote, since the rebirth bonus
-    // no longer gets baked into those fields at all.
-    createRebirthCompleteEmbed(userDisplayName, userId, userAvatar, userDetails) {
-        const avatarUrl = getUserAvatar(userId, userAvatar);
-        const rebirthPercent = rebirthFactory.getLiveRebirthPercent(userDetails);
-        const effectiveWorkMulti = userDetails.workMultiplierAmount * (1 + rebirthPercent);
-        const effectivePassive = Math.round(userDetails.passiveAmount * (1 + rebirthPercent));
-        const effectiveBank = Math.round(userDetails.bankCapacity * (1 + rebirthPercent));
-        const fields = [
-            {
-                name: `Rebirth #:`,
-                value: `${userDetails.rebirthCount}`,
-                inline: true,
-            },
-            {
-                name: `Live rebirth bonus:`,
-                value: `+${(rebirthPercent * 100).toFixed(1)}%`,
-                inline: true,
-            },
-            {
-                name: `New Work Multiplier:`,
-                value: `${effectiveWorkMulti.toFixed(2)}x`,
-                inline: true,
-            },
-            {
-                name: `New Passive Income:`,
-                value: `${effectivePassive.toLocaleString()} potatoes/day`,
-                inline: true,
-            },
-            {
-                name: `New Bank Capacity:`,
-                value: `${effectiveBank.toLocaleString()} potatoes`,
-                inline: true,
-            },
-        ];
-
-        const embed = new EmbedBuilder()
-            .setTitle(`${userDisplayName} has been reborn!`)
-            .setDescription(`Potatoes, bank, shops, and regrades are back to zero — but your permanent buffs, achievements, records, and starches came with you, plus a bigger live rebirth bonus applying to everything you rebuild from here.`)
-            .setColor("Purple")
-            .setThumbnail(avatarUrl)
-            .setFooter({ text: "Made by Beggar" })
-            .setTimestamp(Date.now())
-            .setFields(fields)
-        return embed;
-    }
-
     // /leave confirmation trio (2026-09-07, direct instruction — "add confirmation embeds
     // on leaving guild/merc so users dont accidentally leave with just a command use").
-    // Mirrors createRebirthPreviewEmbed/Cancelled/Complete's own 3-embed shape — a preview
+    // Mirrors the preview / cancelled / complete 3-embed shape the guarded actions use — a preview
     // warning before the guarded write, a plain "nothing happened" on cancel/timeout, and a
     // confirmation embed once it's actually done. cooldownSeconds is passed in rather than
     // imported here so this stays a pure display function, same as every other embed

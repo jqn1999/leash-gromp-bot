@@ -637,7 +637,7 @@ function getDefaultUserFields(userId, username) {
         // for the early/mid-game player this default is meant to onboard. See
         // systems/starch-trading.md and the matching starchShop rescale in constants.js.
         // Must stay in sync with shops[starchShop].items[0].currentAmount and
-        // rebirthFactory.computeRebirthState's own maxStarches reset — Starch.STARTING_CAPACITY
+        // the (since removed) rebirth reset's own maxStarches reset — Starch.STARTING_CAPACITY
         // is the single shared source both read, same Bank.STARTING_CAPACITY precedent.
         maxStarches: Starch.STARTING_CAPACITY,
         achievements: [],

@@ -9,7 +9,6 @@ const dynamoHandler = require('../../../utils/dynamoHandler');
 const { workChainRegradeTiers, REGRADE_CAPS } = require('../../../utils/constants');
 const { getWorkChainCap, getWorkChainRegrades } = require('../../../utils/shopFactory');
 const { callback } = require('../regrade');
-const { computeRebirthState } = require('../../../utils/rebirthFactory');
 
 beforeEach(() => {
     jest.clearAllMocks();
@@ -95,12 +94,5 @@ describe('effective /work chain cap', () => {
         expect(getWorkChainCap(chainUser({ workChainUpgrades: 5 }, 5))).toBe(15);
         expect(getWorkChainCap(chainUser({ workChainUpgrades: 9 }, 9))).toBe(15);
         expect(getWorkChainRegrades({ regrades: {} })).toBe(0);
-    });
-
-    test('rebirth keeps the chain regrade progress while resetting the stat tracks', () => {
-        const user = chainUser({ rebirthCount: 0 }, 3, 0.2);
-        const state = computeRebirthState(user);
-        expect(state.regrades.workChain).toEqual({ regradeAmount: 3, failStack: 0.2 });
-        expect(state.regrades.workMulti).toEqual({ regradeAmount: 0, failStack: 0 });
     });
 });

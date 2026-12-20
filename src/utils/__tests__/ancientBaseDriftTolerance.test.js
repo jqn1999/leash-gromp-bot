@@ -49,12 +49,6 @@ describe('rebirthFactory.isShopBaseMaxed', () => {
         expect(rebirthFactory.isShopBaseMaxed(workMax + 8.5e-13, 'workShop')).toBe(true);
         expect(rebirthFactory.isShopBaseMaxed(50, 'workShop')).toBe(false); // the previous tier's currentAmount, a real tier short
     });
-
-    test('checkRebirthEligibility no longer fails the shop checks on float noise', () => {
-        const u = user({ workRegrade: REGRADE_CAPS.workMulti, workBaseOffset: -8.5e-13 });
-        const { missing } = rebirthFactory.checkRebirthEligibility(u);
-        expect(missing).not.toContain('Work Multiplier shop');
-    });
 });
 
 describe('Ancient Potato with a float-noisy shop base', () => {

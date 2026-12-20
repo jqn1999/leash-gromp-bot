@@ -1047,11 +1047,13 @@ whose last tier would otherwise keep being charged. Survives rebirth (`computeRe
 
 ## Rebirth (prestige reset)
 
-> **Closed 2026-11-17 (direct instruction) while the Rebirth v2 rework is planned** (see
-> [rebirth-v2-plan.md](rebirth-v2-plan.md)). `rebirth.js` carries a `REBIRTH_DISABLED = true` constant: non-developers get a
-> friendly refusal before any DB read, checked again at the Confirm click so a preview opened earlier cannot commit.
-> Developers (`awsConfigurations.devs`) bypass it. The command stays registered (not `deleted: true`). Re-enable by flipping the
-> constant in the same commit that ships the reworked rules. The rest of this section describes the shipped rules as they stand.
+> **Removed 2026-12-20 (direct instruction).** The `/rebirth` command, its preview/complete embeds, `rebirthFactory.checkRebirthEligibility`/`previewRebirthBonus`/`computeRebirthState`
+> and its `/help` text are gone; deleting the command file makes startup's orphan cleanup deregister it from Discord. The rework (see [rebirth-v2-plan.md](rebirth-v2-plan.md)) was
+> abandoned: a stats-only bonus only touches about 20% of a guild/merc player's income so it never pays back for them, lifting group payouts double-dips with power, a recovery throttle
+> makes rebirth a net loss, and a larger bonus inflates solo players x3-4, all on top of an abuse surface (`/rps`, `/rob`, the companion market) the Vow could not fully close.
+> **Players who already rebirthed keep their `rebirthCount` and live bonus** (`getLiveRebirthPercent` still feeds work gain, the passive tick, bank capacity, raid power and Mochi's
+> perk); the `first_rebirth`/`serial_rebirther` achievements and the `reborn_spud`/`cycle_of_harvest` titles still read `rebirthCount` for them but can no longer be newly earned.
+> The rest of this section describes the rules as they stood and is kept for the existing bonus.
 
 [rebirth.js](../../src/commands/buying/rebirth.js) +
 [rebirthFactory.js](../../src/utils/rebirthFactory.js) — a prestige-style reset available only once

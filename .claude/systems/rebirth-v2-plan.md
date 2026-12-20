@@ -1,6 +1,6 @@
 # Rebirth v2 — design plan (planning phase, nothing here is built)
 
-Status: **planning**; `/rebirth` is **closed** (`REBIRTH_DISABLED` in `rebirth.js`) until this ships. Opened 2026-11-17 by direct instruction ("rebirth is coming up, any ideas on things to finish ironing
+Status: **ABANDONED 2026-12-20** (user decision): `/rebirth` was removed from the bot instead. This document is kept as the record of the design work and why it was dropped (see section 16). Opened 2026-11-17 by direct instruction ("rebirth is coming up, any ideas on things to finish ironing
 out the system?"). No code has changed. Current shipped behavior is documented in
 [economy-and-work.md](economy-and-work.md#rebirth-prestige-reset). Web parity (`financial-project`'s `/gromp`) is part of every
 item below, per the repo's sibling-repo rule; each shipped item gets a numbered entry in that repo's
@@ -464,3 +464,12 @@ The user chose stats only: no payout increase. Section 14's option A. Consequenc
 **Open decision (user):** keep the recovery throttle (guild/merc "same boat", but rebirth stops being worth it for them) or drop it (guild/merc rebirth cheaply about every 3 months for a modest permanent gain, treating rebirth as the
 sink for income that has nothing left to buy; not "same boat" as solos). The harness favours dropping it. Vow, forfeits, safehouse clamp and the abuse mitigations in section 11 are unaffected either way. If the throttle is dropped,
 section 4's recovery factor and the safehouse storage clamp (which reuses the recovery ratio) need rethinking: the clamp could stand alone on bank capacity.
+
+## 16. Outcome: rebirth removed (2026-12-20)
+
+After the orchestrated review rounds (abuse audit, harness tuning, player-feel review) the user chose to remove rebirth rather than ship a version. Reasons, from this document's own findings:
+the bonus lever could not satisfy both guild/merc and solo players (stats-only: guild payback 600-1,600 d with the throttle on, solos x3.4 income and halved climbs with a bonus large enough to matter
+to guilds; payouts: double-dips with power and inflates top income); the Vow needed to cover `/give`, `/rps`, `/rob`, market listing and payouts, guild bank withdrawals, safehouses and more, on both
+the bot and web, and the audit still found CRITICAL holes (`/rps`, `/rob`) and HIGH ones (market price cap, two payout paths, guild bank sink); and the prize (about x1.4 income after 10 rebirths for guild players
+over ~860 days) was small next to that surface. Existing rebirthers keep their bonus. The audit's `/rps`, `/rob` and market findings stand independent of rebirth and remain worth fixing if wealth laundering to
+alts matters. The harness (`.claude/reference/rebirth-sim/`) is kept for reference.
