@@ -295,3 +295,46 @@ Work Chain survives rebirth, so this interacts with nothing in this plan.
 - The recovery factor depends on a single stat; edge cases (huge sweet buffs gained mid-climb) end the Vow early, which is fine.
 - Guild payout redirect needs the guild bank write to be part of the same raid write path (avoid a second write that can fail).
 - Existing players mid-rebirth when this ships: define behavior explicitly (no retroactive vow).
+
+## 10. Design loop state (orchestrated review rounds, started 2026-12-20)
+
+The plan is being hardened by repeated rounds of: adversarial abuse audit (balance-auditor), harness-based tuning (developer + model),
+player-feel review (product-owner), then an architect pass, then a fresh audit, until no CRITICAL/HIGH findings remain and the targets in
+`.claude/reference/rebirth-sim/` pass (cap: 4 rounds). Paused after round 1 to save tokens; resume from here.
+
+**Round 1 status**
+- Player-feel review (product-owner): DONE, summarized below.
+- Abuse audit (balance-auditor, code-grounded): launched, report NOT yet recorded here. If missing, rerun with the brief in section 3/4/6.
+- Simulation + tuning harness v2 (developer): launched; writes `model_v2.js`, `tune.js`, `README.md` under `.claude/reference/rebirth-sim/`.
+  Check `git status` for uncommitted files there and run `node .claude/reference/rebirth-sim/model_v2.js --selftest` before trusting it.
+
+**Player-feel review: findings to fold into the design**
+- Framing: a maxed player has nothing left to buy; rebirth is the one sink that makes 3-10B/day matter again. Messaging says that, not "you lose everything".
+- Boring zone: with the `multi` recovery factor the Vow/throttle ends about a third of the way through the climb, leaving the last two months a
+  flat regrade grind. Fix with a climb-progress view and milestones at 25/50/75/100% of the re-max bill paid (cosmetic; names "Sprouting, Rooted, Tall
+  Stalk, Harvest Home"). The "share of the re-max bill paid" derivation is the same one the `progress` factor needs: build once.
+- Completion-based rewards: grant titles when the re-max FINISHES, via a lazy `rebirthsCompleted` counter set when `checkRebirthEligibility` first
+  passes after a rebirth (Achievements' lazy-resolve precedent). Titles proposed: "the Twice-Sown" (1), "Keeper of the Third Furrow" (3), "Orchardmaster of
+  Eleven Harvests" (11), "Eternal Hearth-Tender" (20), "Elder of the Thirtieth Field" (30). Achievements `eleven_harvests`, `rebirth_20`, `rebirth_30`.
+  Existing: `reborn_spud` (#1), `cycle_of_harvest` (#5), `serial_rebirther`.
+- Tier glyph on profile, leaderboards, raid/world embeds, guild roster and Big Events: 🌱 (1-4), 🌿 (5-10), 🌳 (11-19), 🌾 (20+). A rebirth leaderboard
+  (rebirthCount, then fastest completed climb via `records.climbDays`) as the counterweight to dropping to the bottom of the potato board.
+- `/rebirth` confirm must show: forfeits with amounts (potatoes, bank, safehouse balances, starches with sell value, Spud Keep and Tower pending, base stats),
+  what is kept, the Vow (blocked and open actions), starting recovery %, bonus X to Y (and that it lifts group payouts), cost multiplier X to Y, a projected
+  climb in days from the player's own last climb times the cost multiplier (red banner and a second "I understand" button when over about 150 days), and the guild
+  impact. Add `/rebirth status` (progress bar, days remaining, recovery %, Vow state, next milestone); every Vow refusal names the cause and the ratio.
+- Messaging: call it "the Reborn's Oath", say it ends on its own with no timer; announce a rebirthing member and the withheld raid potatoes going to the guild
+  bank in the guild feed; patch note that existing rebirthers are not retroactively Vowed and their bonus is re-scaled, not removed.
+- Market: block market LISTING while Vowed and auto-cancel existing listings at rebirth (companion returned), instead of only blocking proceeds. Needs the audit's view.
+- Social cost not yet priced: a rebirther in a raid lowers team power and can drop the guild a tier.
+- Optional, after v2: opt-in Ironman ("Vow of the Bare Furrow": `progress` factor, also blocks the NPC companion sale and guild bank shop buys, cosmetic prize
+  only: gilded badge, title "the Bare-Furrowed", "hardcore" leaderboard flag). Recommendation: no bonus attached in v1 (inflation lever). Festival shop Reborn tier,
+  cosmetic only.
+- Product owner's ranked changes: (1) progress view + milestones, (2) completion-based rewards, (3) honest projected-climb and guild-impact lines with a solo guard,
+  (4) block market listing while Vowed, (5) rebirth leaderboard + tier glyph.
+
+**Next round (not started)**
+1. Record the audit report and harness output above. 2. Round 2: tune with `tune.js` (targets: top-guild climb about 85-130 d for n=1..10, payback 90-240 d,
+repeat-rebirth exploit for 10 rebirths at least 600 d, solo not punished more than about 2x relative to their own first climb); apply audit mitigations and the feel
+items; architect pass for the technical design (data model, touch points, web parity). 3. Round 3: fresh audit against the revised design plus a release-reviewer
+check of the numbers. Stop when no CRITICAL/HIGH remain.
