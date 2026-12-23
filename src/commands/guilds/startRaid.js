@@ -1425,7 +1425,7 @@ async function resolveRaid(interaction, raidSelection, isChainedReply, chainDept
         if (typeof successChance === 'number') {
             finalSuccessChance = successChance;
         }
-        const totalSkipChance = cooldownFactory.combineSkipChance(sources);
+        const totalSkipChance = cooldownFactory.applyChainDecay(cooldownFactory.combineSkipChance(sources), chainDepth);
         if (cooldownFactory.rollCooldownSkip(totalSkipChance)) {
             // Chain Cap notice (2026-10-04, direct instruction) — this roll genuinely hit,
             // but this call's own chainDepth already sits at the cap, so there's no room

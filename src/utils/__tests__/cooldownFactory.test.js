@@ -1,4 +1,4 @@
-const { DEFAULT_SKIP_CHANCE_CAP, combineSkipChance, combineSkipChanceWithCompanionBonus, rollCooldownSkip, pickSkipSource } = require('../cooldownFactory');
+const { DEFAULT_SKIP_CHANCE_CAP, SKIP_CHAIN_DECAY, applyChainDecay, combineSkipChance, combineSkipChanceWithCompanionBonus, rollCooldownSkip, pickSkipSource } = require('../cooldownFactory');
 
 describe('combineSkipChance', () => {
     // Switched 2026-09-05, direct instruction ("lets do that", after confirming the concrete
@@ -22,7 +22,8 @@ describe('combineSkipChance', () => {
         expect(combineSkipChance([{ key: 'a', chance: 0.1 }, { key: 'b', chance: 0 }, { key: 'c', chance: -0.5 }])).toBeCloseTo(0.1);
     });
 
-    test('caps at the default (0.60, lowered from 0.90 2026-09-05)', () => {
+    test('caps at the default (0.60 — 0.90 -> 0.60 2026-09-05, 0.60 -> 0.40 2026-09-30, back to 0.60 2026-12-23)', () => {
+        expect(DEFAULT_SKIP_CHANCE_CAP).toBe(0.60);
         expect(combineSkipChance([{ key: 'a', chance: 0.6 }, { key: 'b', chance: 0.6 }])).toBe(DEFAULT_SKIP_CHANCE_CAP);
     });
 
@@ -41,16 +42,15 @@ describe('combineSkipChance', () => {
 // own comment; every worked example below is re-derived against the new 40% cap.
 describe('combineSkipChanceWithCompanionBonus', () => {
     test('companion is added flat on top of the other sources\' combined-and-capped total', () => {
-        // Other sources: 1-(1-.3)(1-.3) = .51, now capped DOWN to .40 (was a no-op under the
-        // old .60 cap, since .51 < .60). + companion's own .20 flat = .60.
+        // Other sources: 1-(1-.3)(1-.3) = .51, under the .60 cap so untouched. + companion's own .20 flat = .71.
         const sources = [{ key: 'spudKeep', chance: 0.3 }, { key: 'guildBuff', chance: 0.3 }, { key: 'companion', chance: 0.2 }];
-        expect(combineSkipChanceWithCompanionBonus(sources)).toBeCloseTo(0.60, 5);
+        expect(combineSkipChanceWithCompanionBonus(sources)).toBeCloseTo(0.71, 5);
     });
 
-    test('the other sources still cap at 40%, but companion pushes the total past it, unbounded', () => {
-        // Other sources: 1-(1-.6)(1-.6) = .84, capped down to .40. + companion's own .20 = .60.
+    test('the other sources still cap at 60%, but companion pushes the total past it, unbounded', () => {
+        // Other sources: 1-(1-.6)(1-.6) = .84, capped down to .60. + companion's own .20 = .80.
         const sources = [{ key: 'spudKeep', chance: 0.6 }, { key: 'guildBuff', chance: 0.6 }, { key: 'companion', chance: 0.2 }];
-        expect(combineSkipChanceWithCompanionBonus(sources)).toBeCloseTo(0.60, 5);
+        expect(combineSkipChanceWithCompanionBonus(sources)).toBeCloseTo(0.80, 5);
     });
 
     test('no companion source present behaves identically to combineSkipChance', () => {
@@ -64,11 +64,40 @@ describe('combineSkipChanceWithCompanionBonus', () => {
     });
 
     test('a strong enough companion can push the combined total past 100%', () => {
-        // Other sources: spudKeep .6 alone, capped down to .40. + companion .70 = 1.10 —
-        // companion bumped .5 -> .7 (2026-09-30) so this still demonstrates a past-100% total
-        // now that the other-sources cap is lower.
+        // Other sources: spudKeep .6 alone sits exactly at the cap. + companion .70 = 1.30.
         const sources = [{ key: 'spudKeep', chance: 0.6 }, { key: 'companion', chance: 0.7 }];
-        expect(combineSkipChanceWithCompanionBonus(sources)).toBeCloseTo(1.10, 5);
+        expect(combineSkipChanceWithCompanionBonus(sources)).toBeCloseTo(1.30, 5);
+    });
+});
+
+// 2026-12-23, direct instruction: every skip won in a row lowers the NEXT link's chance by 5 points,
+// subtracted from the whole combined total (the uncapped /work companion bonus included), until a
+// link misses or the chain cap is hit.
+describe('applyChainDecay', () => {
+    test('the first roll of a chain (depth 0) is undecayed', () => {
+        expect(applyChainDecay(0.7, 0)).toBeCloseTo(0.7, 10);
+        expect(applyChainDecay(0.7)).toBeCloseTo(0.7, 10);
+    });
+
+    test('each already-won skip lowers the chance by SKIP_CHAIN_DECAY (5 points)', () => {
+        expect(SKIP_CHAIN_DECAY).toBe(0.05);
+        expect(applyChainDecay(0.7, 1)).toBeCloseTo(0.65, 10);
+        expect(applyChainDecay(0.7, 3)).toBeCloseTo(0.55, 10);
+    });
+
+    test('a total past the cap (companion overage) is eroded first, and the decay keeps going below the cap', () => {
+        // .60 capped others + .20 companion = .80 at depth 0; depth 4 = .60; depth 6 = .50
+        expect(applyChainDecay(0.80, 4)).toBeCloseTo(0.60, 10);
+        expect(applyChainDecay(0.80, 6)).toBeCloseTo(0.50, 10);
+    });
+
+    test('never goes negative, so a low-odds chain simply stops chaining', () => {
+        expect(applyChainDecay(0.06, 2)).toBe(0);
+        expect(applyChainDecay(0.06, 10)).toBe(0);
+    });
+
+    test('a negative/garbage depth is treated as 0', () => {
+        expect(applyChainDecay(0.3, -4)).toBeCloseTo(0.3, 10);
     });
 });
 

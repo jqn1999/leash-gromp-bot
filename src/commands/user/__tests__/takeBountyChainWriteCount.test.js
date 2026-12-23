@@ -17,6 +17,7 @@ jest.mock('../../../utils/achievementFactory');
 jest.mock('../../../utils/questFactory');
 
 const dynamoHandler = require('../../../utils/dynamoHandler');
+const cooldownFactory = require('../../../utils/cooldownFactory');
 const { AchievementFactory } = require('../../../utils/achievementFactory');
 const { QuestFactory } = require('../../../utils/questFactory');
 const { Bounty, Rival } = require('../../../utils/constants');
@@ -63,7 +64,12 @@ function baseUser(overrides = {}) {
     };
 }
 
+// These suites pin chain-cap/write-count plumbing with a forced-hit Math.random and a tiny (5-6%) skip source.
+// The per-link decay (cooldownFactory.SKIP_CHAIN_DECAY) would zero that source by link 3, so it is neutralised
+// here; the decay itself is covered in cooldownFactory.test.js and chainDecay.test.js.
+let decaySpy;
 beforeEach(() => {
+    decaySpy = jest.spyOn(cooldownFactory, 'applyChainDecay').mockImplementation(total => total);
     jest.clearAllMocks();
     dynamoHandler.updateUserFields.mockResolvedValue();
     dynamoHandler.updateIfNewRecord.mockResolvedValue();
@@ -78,6 +84,32 @@ beforeEach(() => {
 });
 
 describe('/take-bounty (regular ladder) chain write-count regression — one write for the whole chain', () => {
+    // 2026-12-23: the per-link decay really is wired into this chain loop (the beforeEach neutralises it for
+    // every other test here). Rank 2's only source is 6%: link 1 rolls 6%, link 2 rolls 1% (6% - 5%), link 3
+    // rolls 0% — so even if every roll HAD hit, the chain stops after 3 wins, and the 3rd win's miss never
+    // consumes a Math.random (rollCooldownSkip short-circuits at 0).
+    test('each skip already won lowers the next roll, so a 6% chain dies out at 3 wins even when every rolled value would hit', async () => {
+        decaySpy.mockRestore();
+        const user = baseUser({ mercenaryBountyWinCount: 15 });
+        dynamoHandler.findUser.mockResolvedValue(user);
+        const interaction = fakeInteraction({ mode: 'baby' });
+
+        const hitWin = [0, 0, 0.5, 0.99, 0.99, 0, 0.5];
+        const finalWin = [0, 0, 0.5, 0.99, 0.99];
+        const allRolls = [...hitWin, ...hitWin, ...finalWin];
+        const randomSpy = jest.spyOn(Math, 'random');
+        allRolls.forEach(v => randomSpy.mockReturnValueOnce(v));
+        try {
+            await callback(fakeClient, interaction);
+        } finally {
+            randomSpy.mockRestore();
+        }
+
+        expect(dynamoHandler.updateUserFields).toHaveBeenCalledTimes(1);
+        const [, , addFields] = dynamoHandler.updateUserFields.mock.calls[0];
+        expect(addFields.mercenaryBountyWinCount).toBe(3);
+    });
+
     test('a guaranteed 3-win-then-loss chain calls dynamoHandler.updateUserFields exactly once, with the full accumulated outcome', async () => {
         // mercenaryBountyWinCount: 15 -> Rank 2 (cooldownReductionPercent 0.06) — Rank 1's
         // own 0% skip chance would make rollCooldownSkip short-circuit WITHOUT consuming a
@@ -193,3 +225,5 @@ describe('/take-bounty (Stat Bounty) chain write-count regression — one write 
         expect(interaction.followUp.mock.calls.length).toBeGreaterThanOrEqual(2);
     });
 });
+
+afterEach(() => { decaySpy.mockRestore(); });

@@ -20,7 +20,26 @@
 // is still added ON TOP of this cap, uncapped (see combineSkipChanceWithCompanionBonus below)
 // — unchanged by this instruction, which was about the shared stacking cap, not that
 // separate uncapped bonus.
-const DEFAULT_SKIP_CHANCE_CAP = 0.40;
+//
+// Raised 40% -> 60% (2026-12-23, direct instruction, paired with SKIP_CHAIN_DECAY below). At 40% a
+// handful of ordinary sources already hit the ceiling, and a companion's uncapped bonus swamped
+// whatever else a player had stacked, so workTimer buffs/Spud Keep/Griseous/potions were irrelevant
+// at endgame. The higher ceiling makes them count again; the per-link decay is what keeps long chains
+// from becoming near-certain. Same single shared constant every chaining system reads (/work, Bounty,
+// Heist/rob-npc, Guild Raid).
+const DEFAULT_SKIP_CHANCE_CAP = 0.60;
+
+// Each SUCCESSFUL skip in a chain lowers the next link's skip chance by this much (absolute points,
+// subtracted from the combined total INCLUDING /work's uncapped companion bonus), until a link misses or
+// the chain-length cap is hit. Deliberately subtracts from the whole total rather than only the capped
+// part, so a big companion bonus is eroded first and nothing is exempt from it.
+const SKIP_CHAIN_DECAY = 0.05;
+
+// chainDepth = number of skips already won earlier in THIS chain (0 on the first roll). Clamped at 0:
+// a long chain at low odds just stops chaining, it never goes negative.
+function applyChainDecay(totalSkipChance, chainDepth = 0) {
+    return Math.max(0, totalSkipChance - SKIP_CHAIN_DECAY * Math.max(0, chainDepth));
+}
 
 // Multiple sources stack via the standard independent-probability combination
 // 1-∏(1-pᵢ) — switched 2026-09-05 from a straight sum-then-cap (direct instruction, after
@@ -82,6 +101,8 @@ function pickSkipSource(sources) {
 
 module.exports = {
     DEFAULT_SKIP_CHANCE_CAP,
+    SKIP_CHAIN_DECAY,
+    applyChainDecay,
     combineSkipChance,
     combineSkipChanceWithCompanionBonus,
     rollCooldownSkip,

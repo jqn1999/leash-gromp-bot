@@ -1905,7 +1905,7 @@ describe('createSkipChancesEmbed', () => {
     // calculateWorkTimerValue actually rolls against, past 60% when companion pushes it
     // there, unlike Bounty/Heist and Guild Raid (neither has a companion source, both still
     // cap at 60%).
-    test('/work shows a total past 40% once companion is added on top of an already-capped rest of the stack', () => {
+    test('/work shows a total past 60% once companion is added on top of an already-capped rest of the stack', () => {
         const highWorkSources = [
             { key: 'companion', chance: 0.2, label: 'Mochi' },
             { key: 'worldBuff', chance: 0.6, label: 'Griseous' },
@@ -1914,10 +1914,10 @@ describe('createSkipChancesEmbed', () => {
         ];
         const embed = embedFactory.createSkipChancesEmbed('User', highWorkSources, null, null);
         const field = embed.data.fields.find(f => f.name.includes('/work'));
-        // worldBuff+guildBuff alone combine to 1-(1-.6)(1-.6)=.84, capped to .40 (lowered from
-        // .60, 2026-09-30), + companion's own .20 = .60 total — NOT capped at 40% the way a
+        // worldBuff+guildBuff alone combine to 1-(1-.6)(1-.6)=.84, capped to .60 (40% 2026-09-30,
+        // back to 60% 2026-12-23), + companion's own .20 = .80 total — NOT capped at 60% the way a
         // plain combineSkipChance would.
-        expect(field.name).toContain('60%');
+        expect(field.name).toContain('80%');
     });
 });
 

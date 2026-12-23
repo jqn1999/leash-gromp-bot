@@ -335,6 +335,25 @@ of the loss). Two changes, both in `workFactory.js`:
    `/work` field shows the same past-60% total. Full suite: **122 suites / 2219 tests, all
    passing** (up from 2210).
 
+   **Cap raised back 40% → 60%, plus a per-link chain decay (2026-12-23, direct instruction)** — the
+   LIVE cap is now **60%** (`cooldownFactory.DEFAULT_SKIP_CHANCE_CAP`; the 40% figures below are history).
+   New `cooldownFactory.SKIP_CHAIN_DECAY = 0.05` and `applyChainDecay(total, chainDepth)`: every skip
+   already won earlier in the SAME chain lowers the next link's chance by 5 points, subtracted from the
+   whole combined total (so `/work`'s uncapped companion bonus is eroded first and nothing is exempt),
+   floored at 0, until a link misses or the chain-length cap is reached. Applied at all four chaining
+   systems: `/work` (`dynamoHandler.calculateWorkTimerValue` reads a transient `userDetails._workChainDepth`
+   that `work.js`'s loop stamps each link, the same pattern as `_cooldownSkippedByCompanion`), Bounty
+   (`takeBounty.resolveCooldownSkipForLink`, both the regular and Stat chains), Heist/`rob-npc`
+   (`robNpc.js`), Guild Raid (`startRaid.resolveRaidCooldown`, from `resolveRaid`'s `chainDepth`).
+   Why: at 40% a few ordinary sources already hit the ceiling and a companion's uncapped bonus swamped
+   everything else, so workTimer buffs/Spud Keep/Griseous/potions were irrelevant at endgame; the higher
+   ceiling makes them count and the decay keeps long chains from becoming near-certain. Visibility: a
+   missed roll's field (`buildCooldownSkipField`) already showed the rolled %, which is now the decayed
+   figure, and says so; `/skip-chances` states the decay and that its figures are a chain's first roll.
+   Modelled effect (cap-5 chains): light sources + a big companion slightly nerfed (e.g. 25% sources +
+   35% companion 2.38 → 2.20 expected works), heavy sources buffed (55% sources, no companion 1.66 → 2.02;
+   with a 35% companion 3.29 → 4.06). Mimic/Poison were already non-skippable, so they still end a chain.
+
    **`DEFAULT_SKIP_CHANCE_CAP` lowered again, 60% → 40% (2026-09-30, direct instruction:
    "Reduce max skip chance for work/raid/bounty/rob-npc/etc to cap at 40% instead of 60")**.
    Every "60%" figure in the sections above was accurate as of its own date — left as history,

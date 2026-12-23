@@ -390,6 +390,10 @@ async function performWork(interaction, userId, username, userDisplayName, workG
             // link N-1's still-true flag from this same object and wrongly keep chaining
             // (and wrongly show "skipped!" on this link's own embed) forever.
             userDetails._cooldownSkippedByCompanion = null;
+            // Same transient-flag pattern: dynamoHandler.calculateWorkTimerValue (reached through every
+            // scenario handler) reads this to apply cooldownFactory.applyChainDecay, so each skip already
+            // won in THIS chain lowers the next roll. Set every link, since chainDepth changes below.
+            userDetails._workChainDepth = chainDepth;
 
             // Companion XP display (roadmap's "Companion 'Work Count' -> 'XP' Rename"
             // entry) — recomputed fresh every link since a Companion Encounter earlier in

@@ -21862,3 +21862,29 @@ web `stat-writes.test.ts` (Ancient branch keeps the stack and reports `regradePi
 **Changed**: deleted `src/commands/buying/rebirth.js` (the registration script's orphan cleanup then deregisters it from Discord on restart, freeing a command slot), the four `createRebirth*` embeds, and `rebirthFactory.checkRebirthEligibility` / `previewRebirthBonus` / `computeRebirthState`, plus their tests (including the closure test and a Work Chain carry-over test); the `/help` text no longer mentions rebirth and its topic is now "Shops & Regrade". Kept deliberately: `getRebirthBonusPercent` / `getLiveRebirthPercent` and the `Rebirth` constants, so players who already rebirthed keep their `rebirthCount` and live bonus (work gain, passive, bank capacity, raid power, Mochi); `isShopBaseMaxed` and the other base helpers (the Ancient Potato uses them); the `first_rebirth` / `serial_rebirther` achievements and `reborn_spud` / `cycle_of_harvest` titles (still earned by existing rebirthers' counts, not newly obtainable). The web never had a rebirth action (it only displays the count and live bonus), so nothing changed there.
 
 **Tests**: full suite passes (2,504; the drop is the deleted rebirth tests).
+
+## Skip-chance cap back to 60% with a per-link chain decay (2026-12-23, direct instruction)
+
+**Asked.** A player-proposed rebalance of cooldown-skip chains: move the non-companion cap back to 60%,
+and have each successful skip reduce the next link's chance by ~5% until a link misses or the chain cap
+is hit, applied to every system that chains the same way (/work, Bounty, Heist/rob-npc, Guild Raid), with
+the decay visible somewhere. The companion bonus still stacks past the cap; the decay subtracts from the
+combined total.
+
+**Found.** The 40% cap (2026-09-30) is one shared constant, so a handful of ordinary sources already
+reached it and `/work`'s uncapped companion bonus then dominated, leaving workTimer buffs, Spud Keep,
+Griseous and potions irrelevant at endgame, while a Yamimic-class companion made chains near-certain.
+Modelling expected works per chain (cap-5): the cap raise alone buffs heavy-source setups; the decay claws
+back ~0.2-0.7 works for companion-heavy ones, so the net depends on sources (see the economy-and-work.md
+entry for the numbers). The decay barely bites at the default cap of 5 and matters mostly for players
+with Work Chain upgrades.
+
+**Changed.** `cooldownFactory.js`: `DEFAULT_SKIP_CHANCE_CAP` 0.40 → 0.60, new `SKIP_CHAIN_DECAY` (0.05)
+and `applyChainDecay`. Wired into `dynamoHandler.calculateWorkTimerValue` (via a transient
+`_workChainDepth` stamped by `work.js`), `takeBounty.js` (both chain loops), `robNpc.js` and
+`startRaid.js`. `embedFactory`: the miss field and `/skip-chances` explain the decay. Tests: cap and
+`applyChainDecay` unit tests, a work-timer depth test, and a Bounty integration test proving a 6% chain
+dies out at 3 wins; the four chain-cap/write-count suites neutralise the decay in `beforeEach` since they
+pin plumbing with a forced-hit roll and a 5-6% source. Full suite passes. Web port (`gromp-economy`
+`calculateWorkTimerValue`/`doWork`, the mercenary and guilds Lambdas' chain loops, and the cap constant)
+not done yet.

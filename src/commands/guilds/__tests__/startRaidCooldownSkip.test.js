@@ -34,6 +34,7 @@ jest.mock('../../../utils/raidFactory', () => {
 });
 
 const dynamoHandler = require('../../../utils/dynamoHandler');
+const cooldownFactory = require('../../../utils/cooldownFactory');
 const { runStartRaidFlow, getRaidCooldownSkipSources } = require('../startRaid');
 const { getRaidLevelInfo } = require('../../../utils/raidFactory');
 const { Raid, SpudKeep, GuildCompanionScaling, Work } = require('../../../utils/constants');
@@ -104,7 +105,12 @@ function weakRosterSetup() {
     dynamoHandler.findUser.mockImplementation(async (id) => (id === 'leader' ? leader : id === 'm2' ? m2 : undefined));
 }
 
+// These suites pin chain-cap/write-count plumbing with a forced-hit Math.random and a tiny (5-6%) skip source.
+// The per-link decay (cooldownFactory.SKIP_CHAIN_DECAY) would zero that source by link 3, so it is neutralised
+// here; the decay itself is covered in cooldownFactory.test.js and chainDecay.test.js.
+let decaySpy;
 beforeEach(() => {
+    decaySpy = jest.spyOn(cooldownFactory, 'applyChainDecay').mockImplementation(total => total);
     jest.clearAllMocks();
     dynamoHandler.updateGuildDatabase.mockResolvedValue({});
     dynamoHandler.claimGuildRaidSlot.mockResolvedValue(true);
@@ -345,3 +351,5 @@ describe('getRaidCooldownSkipSources', () => {
         expect(sources.find(s => s.key === 'spudKeep')).toEqual({ key: 'spudKeep', chance: 0.08, label: 'Spud Keep' });
     });
 });
+
+afterEach(() => { decaySpy.mockRestore(); });

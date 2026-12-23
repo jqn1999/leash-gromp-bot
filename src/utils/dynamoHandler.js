@@ -523,7 +523,9 @@ const calculateWorkTimerValue = async function (userDetails, cooldownTime, skipp
         // Companion is added on top AFTER the rest of the sources combine, uncapped
         // (2026-09-28, direct instruction) — see cooldownFactory.combineSkipChanceWithCompanionBonus's
         // own comment for the full reasoning.
-        const totalSkipChance = cooldownFactory.combineSkipChanceWithCompanionBonus(sources);
+        // Per-link decay (cooldownFactory.SKIP_CHAIN_DECAY): _workChainDepth is stamped by work.js's chain loop
+        // before each link; any other caller leaves it unset and rolls the undecayed chance.
+        const totalSkipChance = cooldownFactory.applyChainDecay(cooldownFactory.combineSkipChanceWithCompanionBonus(sources), userDetails._workChainDepth || 0);
         // Stamped unconditionally (hit or miss) — same transient, never-persisted pattern as
         // `_cooldownSkippedByCompanion` below, so work.js can show the % chance that was
         // actually rolled on a MISS (2026-09-05, player-reported: "the embeds no longer have

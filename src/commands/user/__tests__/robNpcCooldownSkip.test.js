@@ -7,6 +7,7 @@
 jest.mock('../../../utils/dynamoHandler');
 
 const dynamoHandler = require('../../../utils/dynamoHandler');
+const cooldownFactory = require('../../../utils/cooldownFactory');
 const { RobNpc, Work } = require('../../../utils/constants');
 const { callback } = require('../robNpc');
 
@@ -45,7 +46,12 @@ function baseUser(overrides = {}) {
     };
 }
 
+// These suites pin chain-cap/write-count plumbing with a forced-hit Math.random and a tiny (5-6%) skip source.
+// The per-link decay (cooldownFactory.SKIP_CHAIN_DECAY) would zero that source by link 3, so it is neutralised
+// here; the decay itself is covered in cooldownFactory.test.js and chainDecay.test.js.
+let decaySpy;
 beforeEach(() => {
+    decaySpy = jest.spyOn(cooldownFactory, 'applyChainDecay').mockImplementation(total => total);
     jest.clearAllMocks();
     dynamoHandler.updateUserFields.mockResolvedValue();
     dynamoHandler.updateIfNewRecord.mockResolvedValue();
@@ -196,3 +202,5 @@ describe('/rob-npc cooldown skip', () => {
         expect(capField.value.toLowerCase()).toContain('not');
     });
 });
+
+afterEach(() => { decaySpy.mockRestore(); });

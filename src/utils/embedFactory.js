@@ -341,7 +341,7 @@ function buildCooldownSkipField(cooldownSkipSource, missedSkipChance = 0) {
         if (missedSkipChance > 0) {
             return {
                 name: `🎲 Cooldown Skip Chance:`,
-                value: `${(missedSkipChance * 100).toFixed(0)}% chance to skip the cooldown — no luck this time, full cooldown applies.`,
+                value: `${(missedSkipChance * 100).toFixed(0)}% chance to skip the cooldown — no luck this time, full cooldown applies. (Each skip chained in a row lowers the next chance by ${(cooldownFactory.SKIP_CHAIN_DECAY * 100).toFixed(0)}%, so this is already the reduced figure.)`,
                 inline: false,
             };
         }
@@ -3338,7 +3338,7 @@ class EmbedFactory {
 
         const embed = new EmbedBuilder()
             .setTitle(`${userDisplayName}'s Cooldown Skip Chances`)
-            .setDescription(`A hit clears that cooldown to ready-now and lets you go again immediately. Each system's combined chance is capped at ${(cooldownFactory.DEFAULT_SKIP_CHANCE_CAP * 100).toFixed(0)}% — except /work's equipped companion, whose own bonus is added on top uncapped, so a strong companion can push /work's total past ${(cooldownFactory.DEFAULT_SKIP_CHANCE_CAP * 100).toFixed(0)}%. Bounty/Heist and Guild Raid only ever roll on a WIN — a loss always gets the full cooldown.`)
+            .setDescription(`A hit clears that cooldown to ready-now and lets you go again immediately. Each system's combined chance is capped at ${(cooldownFactory.DEFAULT_SKIP_CHANCE_CAP * 100).toFixed(0)}% — except /work's equipped companion, whose own bonus is added on top uncapped, so a strong companion can push /work's total past ${(cooldownFactory.DEFAULT_SKIP_CHANCE_CAP * 100).toFixed(0)}%. Bounty/Heist and Guild Raid only ever roll on a WIN — a loss always gets the full cooldown. Every skip you win in a row lowers the NEXT chance by ${(cooldownFactory.SKIP_CHAIN_DECAY * 100).toFixed(0)}% (the figures below are the first roll of a chain), until a link misses or the chain cap is reached.`)
             .setColor('Blue')
             .setFooter({ text: "Made by Beggar" })
             .setTimestamp(Date.now())

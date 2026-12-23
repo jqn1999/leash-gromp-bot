@@ -203,7 +203,7 @@ async function resolveNpcRobChain(interaction, userId, username, userDisplayName
             let shouldChain = false;
             if (result.won) {
                 const sources = await getSkipSources();
-                const totalSkipChance = cooldownFactory.combineSkipChance(sources);
+                const totalSkipChance = cooldownFactory.applyChainDecay(cooldownFactory.combineSkipChance(sources), chainDepth);
                 if (cooldownFactory.rollCooldownSkip(totalSkipChance)) {
                     const winningSource = cooldownFactory.pickSkipSource(sources);
                     cooldownSkipSource = winningSource === 'mercenaryRank'

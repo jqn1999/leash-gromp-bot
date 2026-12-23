@@ -186,12 +186,13 @@ function makeLazySkipSourceCache(userDetails) {
 // current rank, if wins earlier in the same chain already promoted it) — used only for the
 // mercenaryRank source's cosmetic label, so the label never shows a rank that doesn't match
 // the frozen chance that actually got rolled.
-async function resolveCooldownSkipForLink(won, getSkipSources, chainStartRank, cooldownSeconds) {
+// chainDepth: skips already won earlier in this chain, fed to cooldownFactory.applyChainDecay.
+async function resolveCooldownSkipForLink(won, getSkipSources, chainStartRank, cooldownSeconds, chainDepth) {
     if (!won) {
         return { cooldownTimer: Date.now(), cooldownSkipSource: null, missedSkipChance: 0, shouldChain: false };
     }
     const sources = await getSkipSources();
-    const totalSkipChance = cooldownFactory.combineSkipChance(sources);
+    const totalSkipChance = cooldownFactory.applyChainDecay(cooldownFactory.combineSkipChance(sources), chainDepth);
     if (cooldownFactory.rollCooldownSkip(totalSkipChance)) {
         const winningSource = cooldownFactory.pickSkipSource(sources);
         const cooldownSkipSource = winningSource === 'mercenaryRank'
@@ -332,7 +333,7 @@ async function resolveRegularBountyChain(client, interaction, userId, username, 
             }
 
             const { cooldownTimer, cooldownSkipSource, missedSkipChance, shouldChain } =
-                await resolveCooldownSkipForLink(result.won, getSkipSources, chainStartRank, Bounty.BOUNTY_TIMER_SECONDS);
+                await resolveCooldownSkipForLink(result.won, getSkipSources, chainStartRank, Bounty.BOUNTY_TIMER_SECONDS, chainDepth);
             userDetails.bountyTimer = cooldownTimer;
             aggregatedSetFields.bountyTimer = cooldownTimer;
 
@@ -512,7 +513,7 @@ async function resolveStatBountyChain(client, interaction, userId, username, use
             }
 
             const { cooldownTimer, cooldownSkipSource, missedSkipChance, shouldChain } =
-                await resolveCooldownSkipForLink(result.won, getSkipSources, chainStartRank, Bounty.BOUNTY_TIMER_SECONDS);
+                await resolveCooldownSkipForLink(result.won, getSkipSources, chainStartRank, Bounty.BOUNTY_TIMER_SECONDS, chainDepth);
             userDetails.bountyTimer = cooldownTimer;
             aggregatedSetFields.bountyTimer = cooldownTimer;
 

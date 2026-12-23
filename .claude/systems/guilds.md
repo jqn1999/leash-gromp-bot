@@ -418,7 +418,7 @@ cooldown perk, and Cinderroot's guild-companion perk (3a, see the "Guild Raid Co
 below) are no longer additive REDUCTIONS to `raidTimer`. All four are now skip-chance SOURCES fed
 into `cooldownFactory.combineSkipChance`/`rollCooldownSkip` (combined via `1-∏(1-pᵢ)`, not a sum
 — switched same day, direct instruction — and capped at `DEFAULT_SKIP_CHANCE_CAP`, lowered
-90% → 60% → 40% as of 2026-09-30 — see `economy-and-work.md`'s own "Cooldown-skip overhaul"
+90% → 60% → 40% as of 2026-09-30 → back to 60% 2026-12-23, plus a −5-points-per-chained-link decay — see `economy-and-work.md`'s own "Cooldown-skip overhaul"
 section for the full history) and rolled **once, only on
 a WIN** — see [raids-and-world-events.md](raids-and-world-events.md#guild-raid-cooldown-skip) for
 the full mechanic. Per explicit follow-up instruction ("on a loss there is no cooldown skip and no
